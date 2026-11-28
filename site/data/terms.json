@@ -38,17 +38,35 @@
   {
     "id": "porcelain",
     "term": "Porcelain",
-    "definition": "Clay that is generally white to grey and develops a strong, tight body when fired. Natural porcelain is typically high fired."
+    "definition": "Clay that is generally white to grey and develops a strong, tight body when fired. Natural porcelain is typically high fired.",
+    "link": {
+      "before": "Browse ",
+      "text": "porcelain and stoneware pieces in the shop",
+      "href": "/shop.html",
+      "after": "."
+    }
   },
   {
     "id": "stoneware",
     "term": "Stoneware",
-    "definition": "Clay that is generally tan to brown, with the color coming from natural metals and minerals. Most natural stoneware is high fired."
+    "definition": "Clay that is generally tan to brown, with the color coming from natural metals and minerals. Most natural stoneware is high fired.",
+    "link": {
+      "before": "See examples in ",
+      "text": "past work",
+      "href": "/past-work.html",
+      "after": "."
+    }
   },
   {
     "id": "kiln",
     "term": "Kiln",
-    "definition": "Pronounced both \"kill\" and \"kiln\", this is a structure that can withstand high temperatures for long periods, used to fire clay and turn it into ceramics."
+    "definition": "Pronounced both \"kill\" and \"kiln\", this is a structure that can withstand high temperatures for long periods, used to fire clay and turn it into ceramics.",
+    "link": {
+      "before": "See my ",
+      "text": "updraft and soda kiln projects",
+      "href": "/kilns.html",
+      "after": "."
+    }
   },
   {
     "id": "glaze",
@@ -74,17 +92,35 @@
   {
     "id": "thermal-shock",
     "term": "Thermal shock",
-    "definition": "Cracking caused by a sudden change in temperature, like filling a frozen mug with boiling water. Clay handles slow changes well and fast ones badly."
+    "definition": "Cracking caused by a sudden change in temperature, like filling a frozen mug with boiling water. Clay handles slow changes well and fast ones badly.",
+    "link": {
+      "before": "See ",
+      "text": "care & use",
+      "href": "/care.html",
+      "after": " for everyday tips."
+    }
   },
   {
     "id": "shino",
     "term": "Shino",
-    "definition": "A glaze that came from Japan, usually white to red. It is highly varied, and the kiln atmosphere is very important to how the color turns out. Shino glazes are high fired."
+    "definition": "A glaze that came from Japan, usually white to red. It is highly varied, and the kiln atmosphere is very important to how the color turns out. Shino glazes are high fired.",
+    "link": {
+      "before": "See shino pieces in ",
+      "text": "past work",
+      "href": "/past-work.html",
+      "after": "."
+    }
   },
   {
     "id": "celadon",
     "term": "Celadon",
-    "definition": "A glaze that came from China, Korea, and Japan, typically a shade of green. There are also blue, clear, and white celadons. Most celadons are high fired in reduction."
+    "definition": "A glaze that came from China, Korea, and Japan, typically a shade of green. There are also blue, clear, and white celadons. Most celadons are high fired in reduction.",
+    "link": {
+      "before": "See celadon pieces in the ",
+      "text": "shop",
+      "href": "/shop.html",
+      "after": "."
+    }
   },
   {
     "id": "raku",
@@ -105,6 +141,12 @@
   {
     "id": "tenmoku",
     "term": "Tenmoku (temmoku)",
-    "definition": "A glaze that is dark brown to black in most cases, named by Japanese tea masters for tea bowls (chawan) from the Mountain of Heaven area in China. Most of my tenmokus are fired in reduction, but some tenmoku glazes only work in oxidation."
+    "definition": "A glaze that is dark brown to black in most cases, named by Japanese tea masters for tea bowls (chawan) from the Mountain of Heaven area in China. Most of my tenmokus are fired in reduction, but some tenmoku glazes only work in oxidation.",
+    "link": {
+      "before": "See dark iron and tenmoku work in ",
+      "text": "past work",
+      "href": "/past-work.html",
+      "after": "."
+    }
   }
 ]
