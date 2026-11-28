@@ -31,9 +31,14 @@ test("a piece's page has its name, price, product data and its own address", asy
     "Product",
     "Celadon footed bowl",
     "65.00",
-    14,
+    1.75,
   ]);
-  expect(product.offers[0].shippingDetails.map((s) => s.shippingRate.value)).toEqual(["33.00", "52.00"]);
+  expect([product.depth.value, product.width.value, product.height.value]).toEqual([5.5, 5.5, 3]);
+  expect([product.category[0], product.category[1].codeValue]).toEqual(["Bowls", "3498"]);
+  expect(product.offers[0].shippingDetails.map((s) => [s.shippingRate.value, s.weight.value])).toEqual([
+    ["33.00", 14],
+    ["52.00", 14],
+  ]);
   await expect(page.locator(".crumbs li")).toHaveText(["Home", "Shop", "Bowls", "Celadon footed bowl"]);
   expect(crumbs.itemListElement.map((c) => c.name)).toEqual(["Home", "Shop", "Bowls", "Celadon footed bowl"]);
   // Other pieces still for sale, each by its own page; the sold jar isn't among them.

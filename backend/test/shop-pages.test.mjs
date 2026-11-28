@@ -5,7 +5,7 @@ import { handler, _setSquare } from "../src/handler.mjs";
 import sharp from "sharp";
 import { parseRequest, handler as images, _resetCatalog, _catalogWaits } from "../src/images.mjs";
 import { _resetShell } from "../src/piece.mjs";
-import { renderPiece, structuredData, pieceTitle, parseDimensions } from "../src/piece-page.mjs";
+import { renderPiece, structuredData, pieceTitle, parseDimensions, googleCategoryFor, GOOGLE_TAXONOMY } from "../src/piece-page.mjs";
 
 const SQUARE_PHOTO = "https://items-images-sandbox.s3.us-west-2.amazonaws.com/files/abc/original.jpeg";
 
@@ -116,7 +116,16 @@ const iter = (arr) => ({
     yield* arr;
   },
 });
-function fakeCatalog({ name = "Celadon bowl", description = "Cone 10 porcelain · celadon\nThrown in Tacoma.", shipLb = 14 } = {}) {
+function fakeCatalog({
+  name = "Celadon bowl",
+  description = "Cone 10 porcelain · celadon · 8″ × 3½″\nThrown in Tacoma.",
+  shipLb = 14,
+  itemLb = 2.25,
+} = {}) {
+  const customAttributeValues = {
+    ...(shipLb ? { ship_lb: { key: "ship_lb", numberValue: String(shipLb) } } : {}),
+    ...(itemLb ? { item_lb: { key: "item_lb", numberValue: String(itemLb) } } : {}),
+  };
   return {
     catalog: {
       list: async () =>
@@ -128,7 +137,7 @@ function fakeCatalog({ name = "Celadon bowl", description = "Cone 10 porcelain �
             type: "ITEM",
             id: "I1",
             updatedAt: "2026-10-15T18:04:00.000Z",
-            ...(shipLb ? { customAttributeValues: { ship_lb: { key: "ship_lb", numberValue: String(shipLb) } } } : {}),
+            ...(Object.keys(customAttributeValues).length ? { customAttributeValues } : {}),
             itemData: {
               name,
               description,
@@ -146,7 +155,7 @@ function fakeCatalog({ name = "Celadon bowl", description = "Cone 10 porcelain �
 }
 const get = (path) => handler({ requestContext: { http: { method: "GET" } }, rawPath: path });
 
-test("the catalog lists every photo, in order, the piece's type and its shipping weight", async () => {
+test("the catalog lists every photo, in order, the piece's type and its item and shipping weights", async () => {
   _setSquare(fakeCatalog());
   const res = await get("/api/catalog");
   assert.equal(res.headers["x-robots-tag"], "noindex");
@@ -155,6 +164,7 @@ test("the catalog lists every photo, in order, the piece's type and its shipping
   assert.deepEqual(items[0].images, [SQUARE_PHOTO, SQUARE_PHOTO.replace("abc", "def")]);
   assert.equal(items[0].category, "Bowls");
   assert.equal(items[0].shipLb, 14);
+  assert.equal(items[0].itemLb, 2.25);
 });
 
 // The JSON-LD block of a page.
@@ -166,18 +176,18 @@ test("a piece's page has its name, price, photos, words and product data, and no
   assert.equal(res.statusCode, 200);
   assert.match(res.headers["content-type"], /text\/html/);
   assert.match(res.body, /<h1>Celadon bowl<\/h1>/);
-  assert.match(res.body, /<p class="piece-spec">Cone 10 porcelain · celadon<\/p>/);
+  assert.match(res.body, /<p class="piece-spec">Cone 10 porcelain · celadon · 8″ × 3½″<\/p>/);
   assert.match(res.body, /<p>Thrown in Tacoma\.<\/p>/);
   assert.match(res.body, /<p class="price">\$65\.00<\/p>/);
   assert.match(res.body, /<a class="btn" href="\/shop\.html#p-I1">Buy in the shop<\/a>/, "works without the script");
-  assert.match(res.body, /alt="Celadon bowl — Cone 10 porcelain · celadon"/);
+  assert.match(res.body, /alt="Celadon bowl — Cone 10 porcelain · celadon · 8″ × 3½″"/);
   assert.match(res.body, /alt="Celadon bowl, photo 2"/);
   assert.match(res.body, /<meta property="og:title" content="Celadon bowl · \$65\.00">/);
-  assert.match(res.body, /<meta property="og:description" content="Cone 10 porcelain · celadon">/);
-  assert.match(res.body, /<meta property="og:image:alt" content="Celadon bowl — Cone 10 porcelain · celadon">/);
+  assert.match(res.body, /<meta property="og:description" content="Cone 10 porcelain · celadon · 8″ × 3½″">/);
+  assert.match(res.body, /<meta property="og:image:alt" content="Celadon bowl — Cone 10 porcelain · celadon · 8″ × 3½″">/);
   assert.match(
     res.body,
-    /<meta name="description" content="Cone 10 porcelain · celadon\. Handmade in Tacoma by Updraft Pottery Studio\.">/,
+    /<meta name="description" content="Cone 10 porcelain · celadon · 8″ × 3½″\. Handmade in Tacoma by Updraft Pottery Studio\.">/,
   );
   assert.match(res.body, /<meta property="product:price:amount" content="65\.00">/);
   assert.match(res.body, /<link rel="canonical" href="\/p\/I1">/);
@@ -189,17 +199,29 @@ test("a piece's page has its name, price, photos, words and product data, and no
   assert.ok(!res.body.includes("p.js"), "no redirect to the shop any more");
   const [product, crumbs] = ld(res.body)["@graph"];
   assert.equal(product["@type"], "Product");
+  assert.deepEqual(product.category, [
+    "Bowls",
+    {
+      "@type": "CategoryCode",
+      name: "Home & Garden > Kitchen & Dining > Tableware > Dinnerware > Bowls",
+      codeValue: "3498",
+      inCodeSet: GOOGLE_TAXONOMY,
+    },
+  ]);
   assert.equal(product.material, "Porcelain");
   assert.equal(product.countryOfOrigin, "US");
-  assert.deepEqual(product.weight, { "@type": "QuantitativeValue", value: 14, unitCode: "LBR" });
+  assert.deepEqual(product.depth, { "@type": "QuantitativeValue", value: 8, unitCode: "INH" });
+  assert.deepEqual(product.width, { "@type": "QuantitativeValue", value: 8, unitCode: "INH" });
+  assert.deepEqual(product.height, { "@type": "QuantitativeValue", value: 3.5, unitCode: "INH" });
+  assert.deepEqual(product.weight, { "@type": "QuantitativeValue", value: 2.25, unitCode: "LBR" });
   assert.equal(product.offers[0].price, "65.00");
   assert.equal(product.offers[0].availability, "https://schema.org/InStock");
   assert.deepEqual(product.offers[0].availableDeliveryMethod, ["https://schema.org/OnSitePickup", "https://schema.org/ParcelService"]);
   assert.deepEqual(
-    product.offers[0].shippingDetails.map((s) => [s.shippingDestination.addressRegion ?? "US", s.shippingRate.value]),
+    product.offers[0].shippingDetails.map((s) => [s.shippingDestination.addressRegion ?? "US", s.shippingRate.value, s.weight.value]),
     [
-      ["WA", "33.00"],
-      ["US", "52.00"],
+      ["WA", "33.00", 14],
+      ["US", "52.00", 14],
     ],
   );
   assert.equal(product.image.length, 2);
@@ -212,24 +234,53 @@ test("a piece's page has its name, price, photos, words and product data, and no
   assert.deepEqual(data.variations, [{ id: "V1", name: "R", price: 6500, currency: "USD", stock: 1 }]);
 });
 
-test("dimensions and pickup-only shipping details are derived cleanly from piece metadata", () => {
+test("3D dimensions, Google categories, and separate item vs shipping weights are derived cleanly", () => {
   assert.deepEqual(parseDimensions({ name: "Lantern bowl", category: "Bowls", description: "Crackle · 9½″ × 3¾″" }), {
+    depth: 9.5,
     width: 9.5,
     height: 3.75,
   });
   assert.deepEqual(parseDimensions({ name: "Tall flared lantern vase", category: "Vases", description: "Crackle · 11¾″ × 6½″" }), {
-    height: 11.75,
+    depth: 6.5,
     width: 6.5,
+    height: 11.75,
   });
-  assert.deepEqual(parseDimensions({ name: "Bowl", description: "Cone 10 · 5½″ wide × 3″ tall" }), { width: 5.5, height: 3 });
-  assert.deepEqual(parseDimensions({ name: "Nested bowls", description: "7¼″, 7¾″ and 8″ × 4½″, set of 3" }), {});
+  assert.deepEqual(parseDimensions({ name: "Bowl", description: "Cone 10 · 5½″ wide × 3″ tall" }), {
+    depth: 5.5,
+    width: 5.5,
+    height: 3,
+  });
+  assert.deepEqual(parseDimensions({ name: "Nested bowls", description: "7¼″, 7¾″ and 8″ × 4½″, set of 3" }), {
+    depth: 8,
+    width: 8,
+    height: 4.5,
+  });
+  assert.deepEqual(parseDimensions({ name: "Coasters", description: "Porcelain · 5½″ across, set of 3" }), {
+    depth: 5.5,
+    width: 5.5,
+  });
+  assert.deepEqual(parseDimensions({ name: "Slab platter", description: "Stoneware · 14″ × 9″ × 1½″" }), {
+    depth: 14,
+    width: 9,
+    height: 1.5,
+  });
+  assert.deepEqual(parseDimensions({ name: "Mug", description: "Cone 6 stoneware · holds 12 oz" }), {});
+
+  assert.equal(googleCategoryFor({ name: '"T O P" coasters, set of 3', category: "Sets" }).codeValue, "2363");
+  assert.equal(googleCategoryFor({ name: "Nested lantern bowls, set of 3", category: "Sets" }).codeValue, "3498");
+  assert.equal(googleCategoryFor({ name: "Tall flared lantern vase", category: "Vases" }).codeValue, "602");
+  assert.equal(googleCategoryFor({ name: "Scalloped lantern dish", category: "Plates & dishes" }).codeValue, "3553");
+  assert.equal(googleCategoryFor({ name: "Everyday mug" }).codeValue, "2169");
 
   const pickupOnly = structuredData(
     { id: "P1", name: "Large sculpture", description: "Cone 10 · 8″ × 5″", variations: [{ id: "V", name: "R", price: 20000, stock: 1 }] },
     "https://s.example",
   )["@graph"][0];
+  assert.deepEqual(pickupOnly.depth, { "@type": "QuantitativeValue", value: 8, unitCode: "INH" });
   assert.deepEqual(pickupOnly.width, { "@type": "QuantitativeValue", value: 8, unitCode: "INH" });
   assert.deepEqual(pickupOnly.height, { "@type": "QuantitativeValue", value: 5, unitCode: "INH" });
+  assert.equal(pickupOnly.weight, undefined, "shipLb/itemLb absent leaves Product.weight unset rather than faking it");
+  assert.equal(pickupOnly.category.codeValue, "11");
   assert.equal(pickupOnly.offers[0].shippingDetails.doesNotShip, true);
 });
 
