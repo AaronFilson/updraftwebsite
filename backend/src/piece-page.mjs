@@ -79,9 +79,52 @@ function picture(url, { alt, sizes, widths, eager }) {
   );
 }
 
-/** OfferShippingDetails for one parcel of billed weight shipLb (WA state + US ceiling), or null when unpriced. */
+const FRACTIONS = { "¼": 0.25, "½": 0.5, "¾": 0.75, "⅛": 0.125, "⅜": 0.375, "⅝": 0.625, "⅞": 0.875 };
+const toInches = (whole, dec, frac) => (dec ? Number(`${whole}.${dec}`) : Number(whole) + (FRACTIONS[frac] ?? 0));
+const qvIn = (n) => ({ "@type": "QuantitativeValue", value: +n.toFixed(3), unitCode: "INH" });
+
+/** Parses dimensions (e.g. "9½″ × 3¾″" or "5½″ wide × 3″ tall") from a piece's spec line, in inches. */
+export function parseDimensions(item) {
+  const spec = specLine(item.description);
+  if (!spec) return {};
+  for (const raw of spec.split("·")) {
+    const seg = raw.trim();
+    if (!seg || seg.length > 60 || /,|\band\b|\bset\b/i.test(seg)) continue;
+    const pair = seg.match(
+      /^(\d{1,2})(?:\.(\d{1,2})|([¼½¾⅛⅜⅝⅞]))?\s*[″"]\s*(wide|across|tall|high)?\s*[×x]\s*(\d{1,2})(?:\.(\d{1,2})|([¼½¾⅛⅜⅝⅞]))?\s*[″"]\s*(wide|across|tall|high)?$/i,
+    );
+    if (pair) {
+      const a = toInches(pair[1], pair[2], pair[3]);
+      const la = (pair[4] ?? "").toLowerCase();
+      const b = toInches(pair[5], pair[6], pair[7]);
+      const lb = (pair[8] ?? "").toLowerCase();
+      if (!(a > 0 && b > 0)) return {};
+      const tallFirst =
+        la === "tall" ||
+        la === "high" ||
+        lb === "wide" ||
+        lb === "across" ||
+        (!la && !lb && (item.category === "Vases" || /\b(vase|bottle|pitcher|ewer|cylinder|tower)\b/i.test(item.name ?? "")));
+      return tallFirst ? { height: a, width: b } : { width: a, height: b };
+    }
+    const single = seg.match(/^(\d{1,2})(?:\.(\d{1,2})|([¼½¾⅛⅜⅝⅞]))?\s*[″"]\s*(wide|across)$/i);
+    if (single) {
+      const w = toInches(single[1], single[2], single[3]);
+      return w > 0 ? { width: w } : {};
+    }
+  }
+  return {};
+}
+
+/** OfferShippingDetails for one parcel (WA Zone 3 + US Zone 8 ceiling), or doesNotShip when pickup-only. */
 function shippingDetailsFor(shipLb) {
-  if (!(shipLb > 0)) return null;
+  if (!(shipLb > 0)) {
+    return {
+      "@type": "OfferShippingDetails",
+      doesNotShip: true,
+      shippingDestination: { "@type": "DefinedRegion", addressCountry: "US" },
+    };
+  }
   const maxForZone = (zone) => {
     const ups = labelDollars("ups", zone, shipLb);
     if (ups === null) return null;
@@ -119,6 +162,7 @@ function shippingDetailsFor(shipLb) {
 export function structuredData(item, site) {
   const url = `${site}/p/${item.id}`;
   const many = item.variations.length > 1;
+  const dims = parseDimensions(item);
   const delivery =
     item.shipLb > 0 ? ["https://schema.org/OnSitePickup", "https://schema.org/ParcelService"] : ["https://schema.org/OnSitePickup"];
   const shippingDetails = shippingDetailsFor(item.shipLb);
@@ -142,6 +186,8 @@ export function structuredData(item, site) {
         ...(item.category ? { category: item.category } : {}),
         material: materialOf(item),
         countryOfOrigin: "US",
+        ...(dims.width ? { width: qvIn(dims.width) } : {}),
+        ...(dims.height ? { height: qvIn(dims.height) } : {}),
         ...(item.shipLb > 0 ? { weight: { "@type": "QuantitativeValue", value: item.shipLb, unitCode: "LBR" } } : {}),
         creator: { "@type": "Person", "@id": `${site}/about.html#aaron`, name: "Aaron Filson" },
         brand: { "@type": "Brand", name: SITE_NAME },
@@ -301,5 +347,39 @@ export function piecesSitemap(items, site) {
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
     `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n` +
     `${urls.join("\n")}\n</urlset>\n`
+  );
+}
+
+/** Atom 1.0 feed of pieces currently available in the shop (/p/feed.xml), for RSS readers and Pinterest. */
+export function piecesFeed(items, site) {
+  const open = items.filter((i) => i.variations.some(isOpen));
+  const dates = open.filter((i) => i.updatedAt).map((i) => i.updatedAt);
+  const updated = dates.sort().at(-1) ?? "2026-01-01T00:00:00Z";
+  const entries = open.map((i) => {
+    const url = `${site}/p/${i.id}`;
+    const photo = photosOf(i)[0];
+    const enclosure = photo ? `<link rel="enclosure" type="image/jpeg" href="${esc(site + sized(photo, 1200, "jpeg"))}"/>` : "";
+    return (
+      `  <entry>` +
+      `<id>${esc(url)}</id>` +
+      `<title>${esc(`${i.name} · ${priceText(i)}`)}</title>` +
+      `<link href="${esc(url)}"/>` +
+      enclosure +
+      `<updated>${esc(i.updatedAt || updated)}</updated>` +
+      `<summary>${esc(metaDescription(i))}</summary>` +
+      `</entry>`
+    );
+  });
+  return (
+    `<?xml version="1.0" encoding="UTF-8"?>\n` +
+    `<feed xmlns="http://www.w3.org/2005/Atom">\n` +
+    `  <id>${esc(`${site}/p/feed.xml`)}</id>\n` +
+    `  <title>${esc(`${SITE_NAME} — Available Pieces`)}</title>\n` +
+    `  <link href="${esc(`${site}/shop.html`)}"/>\n` +
+    `  <link href="${esc(`${site}/p/feed.xml`)}" rel="self" type="application/atom+xml"/>\n` +
+    `  <updated>${esc(updated)}</updated>\n` +
+    `  <author><name>Aaron Filson</name></author>\n` +
+    `${entries.join("\n")}\n` +
+    `</feed>\n`
   );
 }

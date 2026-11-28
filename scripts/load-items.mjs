@@ -14,6 +14,7 @@ import { currentStage } from "./stage.mjs";
 import { squareClient, squareErrorMessage } from "./square-client.mjs";
 import { ensureShipWeightAttribute, SHIP_LB_KEY } from "./ship-weight-attribute.mjs";
 import { listingJpeg } from "./listing-photo.mjs";
+import { submitIndexNow } from "./indexnow.mjs";
 
 const args = process.argv.slice(2);
 const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
@@ -61,6 +62,7 @@ try {
     categories.set(name, catalogObject.id);
   }
 
+  const createdIds = [];
   for (const it of batch.items) {
     if (existing.has(it.name)) {
       console.log(`skip   ${it.name} (already in the catalog)`);
@@ -128,7 +130,14 @@ try {
         },
       ],
     });
+    createdIds.push(item.id);
     console.log(`       done: ${item.id}`);
+  }
+
+  if (GO && stage.indexable && createdIds.length) {
+    const urls = [`${stage.siteUrl}/`, `${stage.siteUrl}/shop.html`, ...createdIds.map((id) => `${stage.siteUrl}/p/${id}`)];
+    const ix = await submitIndexNow(stage.siteUrl, urls);
+    console.log(`IndexNow: ${ix.sent ? `notified (${ix.sent} URLs, HTTP ${ix.status})` : `skipped (${ix.error ?? "no URLs"})`}`);
   }
 } catch (err) {
   console.error(squareErrorMessage(err));

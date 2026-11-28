@@ -1,8 +1,7 @@
 {
   "note": "Photo shoot of 2026-10-13. Sizes are photo estimates (about ±½ in); weights from the scale; shipLb is the billed weight of the packed box (3 in padding on A, B, H, L; 2 in on the rest). The bloated second bowl (IMG_4363) is not listed.",
   "photoDir": "C:/Users/bellows/Documents/inventory",
-  "glaze": "Tacoma crackle 26",
-  "description": "Lantern motif.",
+  "glaze": "Tacoma crackle 26 glaze",
   "fill": 0.75,
   "crops": {
     "IMG_4302.JPG": [1990, 1515, 3085, 2340],
@@ -35,7 +34,9 @@
   "items": [
     {
       "name": "Large lantern bowl",
+      "clay": "Cone 6 porcelain",
       "size": "11″ × 4¾″",
+      "description": "Wheel-thrown porcelain serving bowl in custom Tacoma crackle 26 glaze—a pale celadon-green crackle—with a hand-brushed cobalt and iron lantern motif. Electric fired to cone 6 in Tacoma; food, dishwasher, and microwave safe.",
       "price": 100,
       "category": "Bowls",
       "shipLb": 34,
@@ -43,7 +44,9 @@
     },
     {
       "name": "Deep lantern bowl",
+      "clay": "Cone 6 stoneware",
       "size": "9″ × 6″",
+      "description": "Deep wheel-thrown stoneware bowl in custom Tacoma crackle 26 glaze—an earthy olive-brown over dark clay—with a hand-brushed cobalt and iron lantern motif on the exterior. Electric fired to cone 6 in Tacoma; food, dishwasher, and microwave safe.",
       "price": 75,
       "category": "Bowls",
       "shipLb": 30,
@@ -51,7 +54,9 @@
     },
     {
       "name": "Lantern bowl",
+      "clay": "Cone 6 porcelain",
       "size": "9½″ × 3¾″",
+      "description": "Wheel-thrown porcelain bowl in custom Tacoma crackle 26 glaze—a pale celadon-green crackle—with a hand-brushed cobalt and iron lantern motif across the interior. Electric fired to cone 6 in Tacoma; food, dishwasher, and microwave safe.",
       "price": 70,
       "category": "Bowls",
       "shipLb": 19,
@@ -59,7 +64,9 @@
     },
     {
       "name": "Scalloped lantern dish",
+      "clay": "Cone 6 porcelain",
       "size": "9½″ × 2″",
+      "description": "Wheel-thrown porcelain dish with an altered scalloped rim, finished in pale green custom Tacoma crackle 26 glaze with a hand-brushed cobalt and iron lantern motif. Electric fired to cone 6 in Tacoma; food, dishwasher, and microwave safe.",
       "price": 55,
       "category": "Plates & dishes",
       "shipLb": 15,
@@ -67,7 +74,9 @@
     },
     {
       "name": "Shallow two-tone lantern bowl",
+      "clay": "Cone 6 stoneware",
       "size": "9¾″ × 2¼″",
+      "description": "Low wheel-thrown stoneware serving bowl in custom Tacoma crackle 26 glaze, breaking from warm brown at the rim to pale grey-green in the well, with a hand-brushed cobalt and iron lantern motif. Electric fired to cone 6 in Tacoma; food, dishwasher, and microwave safe.",
       "price": 55,
       "category": "Bowls",
       "shipLb": 15,
@@ -75,7 +84,9 @@
     },
     {
       "name": "Small lantern bowl",
+      "clay": "Cone 6 porcelain",
       "size": "7″ × 4¼″",
+      "description": "Everyday wheel-thrown porcelain bowl in pale green custom Tacoma crackle 26 glaze with a hand-brushed cobalt and iron lantern motif inside. Electric fired to cone 6 in Tacoma; food, dishwasher, and microwave safe.",
       "price": 40,
       "category": "Bowls",
       "shipLb": 13,
@@ -83,7 +94,9 @@
     },
     {
       "name": "\"T O P\" coasters, set of 3",
+      "clay": "Cone 6 porcelain",
       "size": "5½″ across, set of 3",
+      "description": "Set of three round porcelain coasters in pale custom Tacoma crackle 26 glaze, hand-brushed in cobalt and iron with the letters T, O, and P. Electric fired to cone 6 in Tacoma.",
       "price": 45,
       "category": "Sets",
       "shipLb": 8,
@@ -91,7 +104,9 @@
     },
     {
       "name": "Nested lantern bowls, set of 3",
+      "clay": "Cone 6 stoneware",
       "size": "7¼″, 7¾″ and 8″ × 4½″, set of 3",
+      "description": "Matched nesting set of three wheel-thrown stoneware bowls in warm olive-brown custom Tacoma crackle 26 glaze, each hand-brushed inside with a cobalt and iron lantern motif. Electric fired to cone 6 in Tacoma; food, dishwasher, and microwave safe.",
       "price": 120,
       "category": "Sets",
       "shipLb": 28,
@@ -99,7 +114,9 @@
     },
     {
       "name": "Lantern plate",
+      "clay": "Cone 6 porcelain",
       "size": "10¼″ × 1¼″",
+      "description": "Wheel-thrown porcelain dinner plate with subtle throwing rings, finished in pale green custom Tacoma crackle 26 glaze with a hand-brushed cobalt and iron lantern motif. Electric fired to cone 6 in Tacoma; food, dishwasher, and microwave safe.",
       "price": 45,
       "category": "Plates & dishes",
       "shipLb": 13,
@@ -107,7 +124,9 @@
     },
     {
       "name": "Tapered lantern vase",
+      "clay": "Cone 6 stoneware",
       "size": "10″ × 5¾″",
+      "description": "Wheel-thrown tapered stoneware vase with a softly flared lip, finished in sage-green custom Tacoma crackle 26 glaze with a hand-brushed cobalt and iron lantern motif. Electric fired to cone 6 in Tacoma.",
       "price": 75,
       "category": "Vases",
       "shipLb": 17,
@@ -115,7 +134,9 @@
     },
     {
       "name": "Slim lantern vase",
+      "clay": "Cone 6 stoneware",
       "size": "9½″ × 4¾″",
+      "description": "Wheel-thrown stoneware vase with a gentle waist and flared rim, finished in sage-green custom Tacoma crackle 26 glaze with a hand-brushed cobalt and iron lantern motif. Electric fired to cone 6 in Tacoma.",
       "price": 65,
       "category": "Vases",
       "shipLb": 14,
@@ -123,7 +144,9 @@
     },
     {
       "name": "Tall flared lantern vase",
+      "clay": "Cone 6 stoneware",
       "size": "11¾″ × 6½″",
+      "description": "Tall wheel-thrown stoneware vase with a concave waist and flared rim, finished in mottled brown-grey custom Tacoma crackle 26 glaze with a hand-brushed cobalt and iron lantern motif. Electric fired to cone 6 in Tacoma.",
       "price": 150,
       "category": "Vases",
       "shipLb": 33,
