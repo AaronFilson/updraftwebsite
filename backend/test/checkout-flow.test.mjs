@@ -280,3 +280,60 @@ test("a shipping quote needs the destination before it has a total", async () =>
   const pickup = await post({ lines, fulfillment: "pickup" }, "/api/quote");
   assert.deepEqual([pickup.body.shipping, pickup.body.total], [0, 5000]);
 });
+
+import { _setInvalidator } from "../src/notify-sale.mjs";
+test("a completed sale clears /p/* caches and pings IndexNow on production without ever failing checkout", async (t) => {
+  const prev = {
+    dist: process.env.DISTRIBUTION_ID,
+    env: process.env.SQUARE_ENV,
+    origin: process.env.ALLOWED_ORIGIN,
+  };
+  t.after(() => {
+    _setInvalidator(null);
+    for (const [k, v] of [
+      ["DISTRIBUTION_ID", prev.dist],
+      ["SQUARE_ENV", prev.env],
+      ["ALLOWED_ORIGIN", prev.origin],
+    ]) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  });
+
+  const invalidations = [];
+  const indexNowBodies = [];
+  _setInvalidator(async (distId, paths) => {
+    invalidations.push([distId, paths]);
+  });
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    if (url === "https://api.indexnow.org/indexnow") {
+      indexNowBodies.push(JSON.parse(String(init?.body)));
+      return new Response("", { status: 202 });
+    }
+    throw new Error(`unexpected fetch: ${url}`);
+  });
+
+  process.env.DISTRIBUTION_ID = "EDIST123";
+  process.env.SQUARE_ENV = "production";
+  process.env.ALLOWED_ORIGIN = "https://updraftpotterystudio.com";
+
+  fresh();
+  assert.equal((await post(body("sale-1"))).status, 200);
+  assert.deepEqual(invalidations, [["EDIST123", ["/p/I1", "/p/sitemap.xml", "/p/feed.xml", "/p/merchant.xml"]]]);
+  assert.equal(indexNowBodies.length, 1);
+  assert.deepEqual(indexNowBodies[0].urlList, [
+    "https://updraftpotterystudio.com/",
+    "https://updraftpotterystudio.com/shop.html",
+    "https://updraftpotterystudio.com/p/I1",
+  ]);
+
+  // Even if both invalidation and IndexNow throw, checkout still returns 200.
+  _setInvalidator(async () => {
+    throw new Error("cdn down");
+  });
+  t.mock.method(globalThis, "fetch", async () => {
+    throw new Error("indexnow down");
+  });
+  fresh();
+  assert.equal((await post(body("sale-2"))).status, 200);
+});

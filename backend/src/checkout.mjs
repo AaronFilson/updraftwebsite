@@ -3,9 +3,10 @@
 import { randomUUID } from "node:crypto";
 import { SQUARE_LOCATION_ID, square } from "./config.mjs";
 import { respond, EMAIL_RE } from "./http.mjs";
-import { checkStock, shipWeights, unknownLines } from "./catalog.mjs";
+import { checkStock, itemIdsFor, shipWeights, unknownLines } from "./catalog.mjs";
 import { shippingCents } from "./shipping.mjs";
 import { recordSale } from "./stock.mjs";
+import { afterSale } from "./notify-sale.mjs";
 
 const MAX_LINES = 20;
 const MAX_QTY = 10;
@@ -262,12 +263,14 @@ export async function checkout(b) {
     const saleAt = Date.now();
     const { payment } = await square().payments.complete({ paymentId: auth.id });
     recordSale(b.lines, saleAt);
+    await afterSale(await itemIdsFor(b.lines));
     return respond(200, { orderId: order.id, total, status: payment.status, receiptUrl: payment.receiptUrl });
   } catch (err) {
     // The charge may have gone through even though the call failed (e.g. a timeout on the reply).
     const status = await paymentStatus(auth.id);
     if (status?.status === "COMPLETED") {
       recordSale(b.lines, Date.now());
+      await afterSale(await itemIdsFor(b.lines));
       return respond(200, { orderId: order.id, total, status: status.status, receiptUrl: status.receiptUrl });
     }
     console.error("CHECKOUT_FAILED after authorising; releasing the hold", order.id, err?.message);

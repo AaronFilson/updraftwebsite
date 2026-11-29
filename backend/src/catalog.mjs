@@ -69,6 +69,7 @@ export async function loadCatalog() {
             const here = d.locationOverrides?.find((x) => x.locationId === SQUARE_LOCATION_ID);
             const name = o.itemData.variations.length > 1 ? `${o.itemData.name} (${d.name})` : o.itemData.name;
             info.set(v.id, {
+              itemId: o.id,
               name,
               tracked: Boolean(here?.trackInventory ?? d.trackInventory),
               soldOut: Boolean(here?.soldOut),
@@ -112,4 +113,10 @@ export async function shipWeights(lines) {
     else missing.push(i?.name ?? "An item");
   }
   return { weights, missing };
+}
+
+// Square ITEM ids for the variations in a cart, for clearing /p/<id> caches and IndexNow after a sale.
+export async function itemIdsFor(lines) {
+  await loadCatalog();
+  return [...new Set(lines.map((l) => cache.info.get(l.variationId)?.itemId).filter(Boolean))];
 }

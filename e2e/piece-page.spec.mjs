@@ -52,7 +52,7 @@ test("Share on a piece's page copies its /p/ link where there's no share sheet",
   });
   await page.goto("/p/fixture-bowl");
   await page.getByRole("button", { name: "Share this piece" }).click();
-  await expect(page.locator(".piece-shared")).toHaveText(/^Link copied: http:\/\/localhost:\d+\/p\/fixture-bowl$/);
+  await expect(page.locator(".piece-shared")).toHaveText(/^Link copied: http:\/\/localhost:\d+\/p\/fixture-bowl\?utm_source=share$/);
 });
 
 test("Add to cart on a piece's page fills the shop's cart", async ({ page }) => {

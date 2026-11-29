@@ -19,7 +19,12 @@ const STACK = stage.siteStack;
 const SITE_URL = stage.siteUrl;
 const DRY = process.argv.includes("--dry-run");
 
-const aws = (...args) => execFileSync("aws", args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+const awsEnv = {
+  ...process.env,
+  AWS_REGION: process.env.AWS_REGION || "us-east-1",
+  AWS_DEFAULT_REGION: process.env.AWS_DEFAULT_REGION || "us-east-1",
+};
+const aws = (...args) => execFileSync("aws", args, { encoding: "utf8", env: awsEnv, stdio: ["ignore", "pipe", "inherit"] });
 
 const outputs = Object.fromEntries(
   JSON.parse(aws("cloudformation", "describe-stacks", "--stack-name", STACK, "--query", "Stacks[0].Outputs", "--output", "json")).map(
@@ -93,6 +98,7 @@ if (!DRY) {
   const gone = [...removed.matchAll(/^delete: s3:\/\/[^/]+\/(.+)$/gm)].map((m) => m[1].trim());
   const paths = [...new Set([...built, ...gone])].filter((f) => !isHashed(f)).map((f) => `/${encodeURI(f)}`);
   if (paths.includes("/index.html")) paths.push("/"); // the home page is also cached as /
+  paths.push("/p/sitemap.xml", "/p/feed.xml", "/p/merchant.xml");
   const id = JSON.parse(
     aws("cloudfront", "create-invalidation", "--distribution-id", outputs.DistributionId, "--paths", ...paths, "--output", "json"),
   ).Invalidation.Id;

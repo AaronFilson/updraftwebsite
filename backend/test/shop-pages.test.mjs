@@ -367,4 +367,25 @@ test("the pieces' sitemap and Atom feed list pieces with dates and photos", asyn
   assert.match(atom.headers["content-type"], /application\/atom\+xml/);
   assert.ok(atom.body.includes("<title>Celadon bowl · $65.00</title>"));
   assert.ok(atom.body.includes('rel="enclosure" type="image/jpeg"'));
+
+  const merchant = await get("/p/merchant.xml");
+  assert.equal(merchant.statusCode, 200);
+  assert.match(merchant.headers["content-type"], /application\/xml/);
+  assert.ok(merchant.body.includes('xmlns:g="http://base.google.com/ns/1.0"'));
+  assert.ok(merchant.body.includes("<g:id>I1</g:id>"));
+  assert.ok(merchant.body.includes("<g:identifier_exists>no</g:identifier_exists>"));
+  assert.ok(merchant.body.includes("<g:availability>in_stock</g:availability>"));
+  assert.ok(merchant.body.includes("<g:price>65.00 USD</g:price>"));
+  assert.ok(merchant.body.includes("<g:google_product_category>3498</g:google_product_category>"));
+  assert.ok(merchant.body.includes("<g:product_type>Bowls</g:product_type>"));
+  assert.ok(merchant.body.includes("<g:material>Porcelain</g:material>"));
+  assert.ok(merchant.body.includes("<g:product_length>8 in</g:product_length>"));
+  assert.ok(merchant.body.includes("<g:product_width>8 in</g:product_width>"));
+  assert.ok(merchant.body.includes("<g:product_height>3.5 in</g:product_height>"));
+  assert.ok(merchant.body.includes("<g:product_weight>2.25 lb</g:product_weight>"));
+  assert.ok(merchant.body.includes("<g:shipping_weight>14 lb</g:shipping_weight>"));
+  assert.ok(merchant.body.includes("<g:region>WA</g:region><g:service>Ground</g:service><g:price>33.00 USD</g:price>"));
+  assert.ok(merchant.body.includes("<g:country>US</g:country><g:service>Ground</g:service><g:price>52.00 USD</g:price>"));
+  assert.equal([...merchant.body.matchAll(/<g:image_link>/g)].length, 1);
+  assert.equal([...merchant.body.matchAll(/<g:additional_image_link>/g)].length, 1);
 });

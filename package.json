@@ -16,7 +16,8 @@
     "deploy:api": "node scripts/deploy-api.mjs",
     "warm-photos": "node scripts/warm-photos.mjs",
     "put-token": "node scripts/put-token.mjs",
-    "load-test": "node scripts/load-test-checkout.mjs"
+    "load-test": "node scripts/load-test-checkout.mjs",
+    "seo-logs": "node scripts/seo-logs.mjs"
   },
   "devDependencies": {
     "@aws-sdk/client-ssm": "^3.1172.0",

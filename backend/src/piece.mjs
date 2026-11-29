@@ -3,7 +3,7 @@
 // under /p/ may only list pages under /p/, which is all it needs, and the /p/* route is already here.
 import { ALLOWED_ORIGIN } from "./config.mjs";
 import { loadCatalog } from "./catalog.mjs";
-import { renderPiece, gonePage, piecesSitemap, piecesFeed } from "./piece-page.mjs";
+import { renderPiece, gonePage, piecesSitemap, piecesFeed, piecesMerchantFeed } from "./piece-page.mjs";
 
 const site = () => (ALLOWED_ORIGIN === "*" ? "" : ALLOWED_ORIGIN);
 const reply = (status, type, body, cache, extra = {}) => ({
@@ -62,4 +62,8 @@ export async function sitemap() {
 
 export async function feed() {
   return reply(200, "application/atom+xml", piecesFeed(await loadCatalog(), site()), "public, max-age=300");
+}
+
+export async function merchantFeed() {
+  return reply(200, "application/xml", piecesMerchantFeed(await loadCatalog(), site()), "public, max-age=300");
 }

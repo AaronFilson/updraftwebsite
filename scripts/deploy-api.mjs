@@ -16,10 +16,15 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const BACKEND = path.join(ROOT, "backend");
 const stage = currentStage();
 
-const aws = (...args) => execFileSync("aws", args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+const awsEnv = {
+  ...process.env,
+  AWS_REGION: process.env.AWS_REGION || "us-east-1",
+  AWS_DEFAULT_REGION: process.env.AWS_DEFAULT_REGION || "us-east-1",
+};
+const aws = (...args) => execFileSync("aws", args, { encoding: "utf8", env: awsEnv, stdio: ["ignore", "pipe", "inherit"] });
 const tryAws = (...args) => {
   try {
-    return execFileSync("aws", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    return execFileSync("aws", args, { encoding: "utf8", env: awsEnv, stdio: ["ignore", "pipe", "pipe"] });
   } catch {
     return null;
   }
@@ -193,7 +198,19 @@ for (const uri of uris) {
 }
 
 // --- deploy -----------------------------------------------------------------------------------
-const apiParams = () => ({
+const currentDistId = () =>
+  tryAws(
+    "cloudformation",
+    "describe-stacks",
+    "--stack-name",
+    stage.siteStack,
+    "--query",
+    "Stacks[0].Outputs[?OutputKey=='DistributionId'].OutputValue",
+    "--output",
+    "text",
+  )?.trim() ?? "";
+
+const apiParams = (distId = currentDistId()) => ({
   SquareTokenParam: stage.squareTokenParam,
   SquareLocationId: stage.squareLocationId,
   SquareEnv: stage.squareEnv,
@@ -202,6 +219,7 @@ const apiParams = () => ({
   ApiConcurrency: String(stage.apiConcurrency),
   ImagesConcurrency: String(stage.imagesConcurrency),
   AlertEmail: stage.alertEmail,
+  DistributionId: distId,
 });
 const deployApi = () => {
   step(`Deploying ${stage.apiStack} (function URLs accept only CloudFront)`);
@@ -224,6 +242,8 @@ const deployApi = () => {
 const canManageCfFunctions = tryAws("cloudfront", "list-functions", "--max-items", "1") !== null;
 if (!canManageCfFunctions)
   console.log("Note: IAM policy lacks cloudfront:*Function*; deploying with EnableEdgeRedirects=false (see deploy/README.md).");
+const canManageCfLogs = tryAws("logs", "describe-delivery-sources") !== null;
+if (!canManageCfLogs) console.log("Note: IAM policy lacks logs:*Delivery*; deploying with EnableAccessLogs=false (see deploy/README.md).");
 
 const deploySite = (api) => {
   step(`Routing ${stage.siteStack}: /api/checkout -> ${api.CheckoutFunction}, /api/* -> ${api.ApiFunction}`);
@@ -241,6 +261,7 @@ const deploySite = (api) => {
     `ManageDns=${stage.manageDns}`,
     `Indexable=${stage.indexable}`,
     `EnableEdgeRedirects=${canManageCfFunctions}`,
+    `EnableAccessLogs=${canManageCfLogs}`,
     `NameSuffix=${stage.name === "prod" ? "" : `-${stage.name}`}`,
     `ApiDomain=${new URL(api.ApiUrl).host}`,
     `CheckoutDomain=${new URL(api.CheckoutUrl).host}`,

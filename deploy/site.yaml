@@ -5,6 +5,10 @@ Description: >
   Lambda functions, which only CloudFront can call (origin access control of type lambda). Production
   DNS is switched by scripts/dns-cutover.mjs; staging's record is part of this stack (ManageDns).
 
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+
 Parameters:
   DomainName: { Type: String, Default: updraftpotterystudio.com }
   HostedZoneId: { Type: String, Default: Z88UBBDI22ZJ9, Description: Route 53 zone for DomainName (used for certificate validation) }
@@ -29,6 +33,11 @@ Parameters:
     Default: "false"
     AllowedValues: ["true", "false"]
     Description: "Attach the CloudFront Function that 301-redirects www, /index.html, and extensionless page paths"
+  EnableAccessLogs:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: "Deliver CloudFront standard logs v2 (JSON) to a private S3 bucket with 90-day retention"
 
 Conditions:
   HasApi: !Not [!Equals [!Ref ApiDomain, ""]]
@@ -43,6 +52,7 @@ Conditions:
   Prod: !Equals [!Ref NameSuffix, ""]
   DisallowRobots: !Equals [!Ref Indexable, "false"]
   EdgeRedirects: !Equals [!Ref EnableEdgeRedirects, "true"]
+  AccessLogs: !Equals [!Ref EnableAccessLogs, "true"]
 
 Resources:
   SiteBucket:
@@ -408,8 +418,88 @@ Resources:
       TTL: "300"
       ResourceRecords: [verify.bing.com]
 
+  # Cookie-free CloudFront standard logs v2 (gzipped JSON lines) for search-bot crawls, top pages, and utm_source shares.
+  AccessLogsBucket:
+    Type: AWS::S3::Bucket
+    Condition: AccessLogs
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub updraft-logs${NameSuffix}-${AWS::AccountId}
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      OwnershipControls: { Rules: [{ ObjectOwnership: BucketOwnerEnforced }] }
+      BucketEncryption: { ServerSideEncryptionConfiguration: [{ ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 } }] }
+      VersioningConfiguration: { Status: Enabled }
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireAccessLogsAfter90Days
+            Status: Enabled
+            ExpirationInDays: 90
+            NoncurrentVersionExpiration: { NoncurrentDays: 7 }
+            AbortIncompleteMultipartUpload: { DaysAfterInitiation: 7 }
+
+  AccessLogsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: AccessLogs
+    Properties:
+      Bucket: !Ref AccessLogsBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource: [!GetAtt AccessLogsBucket.Arn, !Sub "${AccessLogsBucket.Arn}/*"]
+            Condition:
+              Bool: { "aws:SecureTransport": "false" }
+          - Sid: AWSLogDeliveryWrite
+            Effect: Allow
+            Principal: { Service: delivery.logs.amazonaws.com }
+            Action: s3:PutObject
+            Resource: !Sub "${AccessLogsBucket.Arn}/*"
+            Condition:
+              StringEquals: { "aws:SourceAccount": !Ref AWS::AccountId }
+              ArnLike: { "aws:SourceArn": !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:delivery-source:*" }
+          - Sid: AWSLogDeliveryCheck
+            Effect: Allow
+            Principal: { Service: delivery.logs.amazonaws.com }
+            Action: [s3:GetBucketAcl, s3:ListBucket]
+            Resource: !GetAtt AccessLogsBucket.Arn
+            Condition:
+              StringEquals: { "aws:SourceAccount": !Ref AWS::AccountId }
+              ArnLike: { "aws:SourceArn": !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:delivery-source:*" }
+
+  AccessLogsSource:
+    Type: AWS::Logs::DeliverySource
+    Condition: AccessLogs
+    Properties:
+      Name: !Sub updraft-cf-logs-src${NameSuffix}
+      LogType: ACCESS_LOGS
+      ResourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${Distribution}"
+
+  AccessLogsDestination:
+    Type: AWS::Logs::DeliveryDestination
+    Condition: AccessLogs
+    DependsOn: AccessLogsBucketPolicy
+    Properties:
+      Name: !Sub updraft-cf-logs-dst${NameSuffix}
+      DeliveryDestinationType: S3
+      DestinationResourceArn: !GetAtt AccessLogsBucket.Arn
+      OutputFormat: json
+
+  AccessLogsDelivery:
+    Type: AWS::Logs::Delivery
+    Condition: AccessLogs
+    Properties:
+      DeliverySourceName: !Ref AccessLogsSource
+      DeliveryDestinationArn: !GetAtt AccessLogsDestination.Arn
+
 Outputs:
   BucketName: { Value: !Ref SiteBucket }
   DistributionId: { Value: !Ref Distribution }
   DistributionDomain: { Value: !GetAtt Distribution.DomainName }
   CertificateArn: { Value: !Ref Certificate }
+  LogsBucketName:
+    Condition: AccessLogs
+    Value: !Ref AccessLogsBucket
