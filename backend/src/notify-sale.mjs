@@ -1,6 +1,6 @@
-// Best-effort post-sale refresh: clears CloudFront's 5-minute /p/* cache for sold pieces and their
-// feeds, and notifies IndexNow on production. Never throws, so a CDN or IndexNow hiccup cannot affect
-// an already-completed payment response.
+// Best-effort post-sale refresh: clears CloudFront's /p/* and 15-second /api/catalog caches for
+// sold pieces and feeds, and notifies IndexNow on production. Never throws, so a CDN or IndexNow
+// hiccup cannot affect an already-completed payment response.
 const INDEXNOW_KEY = "b8f4c2e9a1d740639e5c82b1f7a3d904";
 
 let cfClientPromise;
@@ -18,7 +18,7 @@ function cloudFrontInvalidate(distributionId, paths) {
             Paths: { Quantity: items.length, Items: items },
           },
         }),
-        { abortSignal: AbortSignal.timeout(3_000) },
+        { abortSignal: AbortSignal.timeout(1_500) },
       );
   })().catch((err) => {
     cfClientPromise = undefined;
@@ -47,7 +47,7 @@ export async function afterSale(itemIds) {
 
   const tasks = [];
   if (distId) {
-    const paths = [...ids.map((id) => `/p/${encodeURIComponent(id)}`), "/p/sitemap.xml", "/p/feed.xml", "/p/merchant.xml"];
+    const paths = ["/p/*", "/api/catalog"];
     const run = customInvalidator ?? cloudFrontInvalidate;
     tasks.push(
       run(distId, paths).catch((err) => {
@@ -69,7 +69,7 @@ export async function afterSale(itemIds) {
           keyLocation: `${origin}/${INDEXNOW_KEY}.txt`,
           urlList,
         }),
-        signal: AbortSignal.timeout(3_000),
+        signal: AbortSignal.timeout(1_500),
       })
         .then((res) => {
           if (res.status >= 400) console.error("SALE_INDEXNOW_FAILED", `HTTP ${res.status}`);

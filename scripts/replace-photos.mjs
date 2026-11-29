@@ -4,20 +4,24 @@
 //   node scripts/replace-photos.mjs scripts/items/2026-10-13.json --stage staging        dry run
 //   node scripts/replace-photos.mjs scripts/items/2026-10-13.json --stage staging --go   replace
 //   node scripts/replace-photos.mjs scripts/items/2026-10-13.json --go                   production
-// Options: --photos <folder> overrides the batch file's photoDir; --only "<name>" does one piece.
+// Options: --photos <folder> overrides the batch file's photoDir; --only "<name>" does one piece; --no-warm skips auto-warming.
 import { readFileSync, existsSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { currentStage } from "./stage.mjs";
 import { squareClient, squareErrorMessage } from "./square-client.mjs";
 import { listingJpeg } from "./listing-photo.mjs";
+import { warmPhotos } from "./warm-photos.mjs";
 
 const args = process.argv.slice(2);
 const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
 const file = args.find((a) => a.endsWith(".json"));
 if (!file)
-  throw new Error("Usage: node scripts/replace-photos.mjs <batch.json> [--stage staging] [--photos <folder>] [--only <name>] [--go]");
+  throw new Error(
+    "Usage: node scripts/replace-photos.mjs <batch.json> [--stage staging] [--photos <folder>] [--only <name>] [--no-warm] [--go]",
+  );
 const GO = args.includes("--go");
+const NO_WARM = args.includes("--no-warm");
 const stage = currentStage();
 const batch = JSON.parse(readFileSync(file, "utf8"));
 const photoDir = opt("--photos") ?? batch.photoDir;
@@ -31,6 +35,8 @@ console.log(
   `${GO ? "Replacing" : "Dry run (add --go to replace)"}: photos of ${items.length} items in Square ${stage.squareEnv} for stage "${stage.name}"`,
 );
 const square = await squareClient(stage);
+const replacedIds = [];
+const uploadedUrls = [];
 
 try {
   const byName = new Map();
@@ -59,10 +65,12 @@ try {
         imageFile: new Blob([jpeg], { type: "image/jpeg" }),
       });
       fresh.push(image.id);
+      if (image.imageData?.url) uploadedUrls.push(image.imageData.url);
     }
     const { object: item } = await square.catalog.object.get({ objectId: id });
     item.itemData.imageIds = fresh;
     await square.catalog.object.upsert({ idempotencyKey: randomUUID(), object: item });
+    replacedIds.push(id);
     const stale = old.filter((x) => !fresh.includes(x));
     if (stale.length) await square.catalog.batchDelete({ objectIds: stale });
     console.log(`       done: ${fresh.length} new, ${stale.length} old deleted`);
@@ -71,6 +79,15 @@ try {
   console.error(squareErrorMessage(err));
   process.exitCode = 1;
 }
-// The first visitors would otherwise all wait on the resizer at once (see scripts/warm-photos.mjs).
 const warmCmd = `npm run warm-photos${stage.name === "prod" ? "" : ` -- --stage ${stage.name}`}`;
-if (GO && !process.exitCode) console.log(`In a minute, once the shop shows the new photos, run: ${warmCmd}`);
+if (GO && !process.exitCode && replacedIds.length) {
+  if (NO_WARM) {
+    console.log(`In a minute, once the shop shows the new photos, run: ${warmCmd}`);
+  } else {
+    const tally = await warmPhotos(stage, { waitForIds: replacedIds, waitForUrls: uploadedUrls });
+    if (tally.failed.length) {
+      console.log(`Some photos failed to warm; re-run: ${warmCmd}`);
+      process.exitCode = 1;
+    }
+  }
+}

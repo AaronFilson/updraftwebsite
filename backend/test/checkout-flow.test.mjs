@@ -319,7 +319,7 @@ test("a completed sale clears /p/* caches and pings IndexNow on production witho
 
   fresh();
   assert.equal((await post(body("sale-1"))).status, 200);
-  assert.deepEqual(invalidations, [["EDIST123", ["/p/I1", "/p/sitemap.xml", "/p/feed.xml", "/p/merchant.xml"]]]);
+  assert.deepEqual(invalidations, [["EDIST123", ["/p/*", "/api/catalog"]]]);
   assert.equal(indexNowBodies.length, 1);
   assert.deepEqual(indexNowBodies[0].urlList, [
     "https://updraftpotterystudio.com/",
