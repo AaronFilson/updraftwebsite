@@ -55,6 +55,7 @@ console.log(
 );
 const square = await squareClient(stage);
 const createdIds = [];
+const createdUrls = [];
 
 try {
   const existing = new Set();
@@ -129,7 +130,7 @@ try {
     // Photos in the order listed; the first is the main one.
     for (const [i, photo] of it.photos.entries()) {
       const jpeg = await listingJpeg(path.join(photoDir, photo), batch.crops?.[photo], batch.fill);
-      await square.catalog.images.create({
+      const { image } = await square.catalog.images.create({
         request: {
           idempotencyKey: randomUUID(),
           objectId: item.id,
@@ -138,6 +139,7 @@ try {
         },
         imageFile: new Blob([jpeg], { type: "image/jpeg" }),
       });
+      if (image?.imageData?.url) createdUrls.push(image.imageData.url);
     }
     await square.inventory.batchCreateChanges({
       idempotencyKey: randomUUID(),
@@ -157,12 +159,6 @@ try {
     createdIds.push(item.id);
     console.log(`       done: ${item.id}`);
   }
-
-  if (GO && stage.indexable && createdIds.length) {
-    const urls = [`${stage.siteUrl}/`, `${stage.siteUrl}/shop.html`, ...createdIds.map((id) => `${stage.siteUrl}/p/${id}`)];
-    const ix = await submitIndexNow(stage.siteUrl, urls);
-    console.log(`IndexNow: ${ix.sent ? `notified (${ix.sent} URLs, HTTP ${ix.status})` : `skipped (${ix.error ?? "no URLs"})`}`);
-  }
 } catch (err) {
   console.error(squareErrorMessage(err));
   process.exitCode = 1;
@@ -172,10 +168,21 @@ if (GO && !process.exitCode && createdIds.length) {
   if (NO_WARM) {
     console.log(`In a minute, once the shop shows the new photos, run: ${warmCmd}`);
   } else {
-    const tally = await warmPhotos(stage, { waitForIds: createdIds });
-    if (tally.failed.length) {
+    try {
+      const tally = await warmPhotos(stage, { waitForIds: createdIds, waitForUrls: createdUrls });
+      if (tally.failed.length || tally.timedOut) {
+        console.log(`Some photos failed to warm; re-run: ${warmCmd}`);
+        process.exitCode = 1;
+      }
+    } catch (err) {
+      console.error(err?.message ?? err);
       console.log(`Some photos failed to warm; re-run: ${warmCmd}`);
       process.exitCode = 1;
     }
+  }
+  if (stage.indexable) {
+    const urls = [`${stage.siteUrl}/`, `${stage.siteUrl}/shop.html`, ...createdIds.map((id) => `${stage.siteUrl}/p/${id}`)];
+    const ix = await submitIndexNow(stage.siteUrl, urls);
+    console.log(`IndexNow: ${ix.sent ? `notified (${ix.sent} URLs, HTTP ${ix.status})` : `skipped (${ix.error ?? "no URLs"})`}`);
   }
 }

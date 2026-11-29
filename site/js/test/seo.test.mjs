@@ -120,5 +120,49 @@ test("warmPhotos polls catalog until newly uploaded items/photos appear and warm
   );
   assert.equal(reads, 2);
   assert.equal(warmed.length, 7);
-  assert.deepEqual(tally, { hit: 1, made: 6, failed: [] });
+  assert.deepEqual(tally, { hit: 1, made: 6, failed: [], timedOut: false });
+});
+
+test("warmPhotos retries network errors without aborting other variants", async () => {
+  let brokenAttempts = 0;
+  const tally = await warmPhotos(
+    { siteUrl: "https://example.test" },
+    {
+      pollMs: 1,
+      maxWaitMs: 50,
+      retryBusyBaseMs: 1,
+      fetchImpl: async (url) => {
+        if (url === "https://example.test/api/catalog") {
+          return Response.json({ items: [{ id: "I1", images: ["https://cdn.example/p1.jpeg"] }] });
+        }
+        if (url.includes("f=jpeg")) {
+          brokenAttempts++;
+          throw new Error("socket reset");
+        }
+        return new Response("ok", { status: 200 });
+      },
+    },
+  );
+  assert.equal(brokenAttempts, 5);
+  assert.equal(tally.made, 6);
+  assert.equal(tally.failed.length, 1);
+  assert.match(tally.failed[0], /^socket reset .*f=jpeg$/);
+  assert.equal(tally.timedOut, false);
+});
+
+test("warmPhotos sets timedOut when catalog propagation misses the deadline", async () => {
+  const tally = await warmPhotos(
+    { siteUrl: "https://example.test" },
+    {
+      waitForIds: ["ITEM_MISSING"],
+      pollMs: 1,
+      maxWaitMs: 5,
+      retryBusyBaseMs: 1,
+      fetchImpl: async (url) => {
+        if (url === "https://example.test/api/catalog") return Response.json({ items: [] });
+        throw new Error(`unexpected fetch ${url}`);
+      },
+    },
+  );
+  assert.deepEqual(tally, { hit: 0, made: 0, failed: [], timedOut: true });
 });

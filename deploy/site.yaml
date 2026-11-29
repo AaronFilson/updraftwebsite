@@ -351,7 +351,7 @@ Resources:
             - - EventType: viewer-request
                 FunctionARN: !GetAtt CanonicalRedirects.FunctionARN
             - !Ref AWS::NoValue
-        # Order matters: CloudFront uses the first matching pattern, so /api/checkout and /api/img come before /api/*.
+        # Order matters: CloudFront uses the first matching pattern, so /api/checkout, /api/img and /api/catalog come before /api/*.
         CacheBehaviors:
           - !If
             - HasCheckout

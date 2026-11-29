@@ -37,7 +37,7 @@ export async function warmPhotos(
     waitForIds = [],
     waitForUrls = [],
     pollMs = 5_000,
-    maxWaitMs = 45_000,
+    maxWaitMs = 60_000,
     retryNotFoundMs = 65_000,
     retryBusyBaseMs = 1000,
     fetchImpl = fetch,
@@ -59,6 +59,7 @@ export async function warmPhotos(
   const needWait = waitForIds.length > 0 || waitForUrls.length > 0;
   const deadline = Date.now() + maxWaitMs;
   let waited = false;
+  let timedOut = false;
   for (;;) {
     try {
       items = await readCatalog();
@@ -68,6 +69,7 @@ export async function warmPhotos(
     }
     if (Date.now() >= deadline) {
       console.warn("Catalog did not show all newly uploaded items/photos yet; warming current catalog.");
+      timedOut = true;
       break;
     }
     if (!waited) {
@@ -84,11 +86,20 @@ export async function warmPhotos(
   );
   console.log(`Warming ${urls.length} photo copies on ${stage.siteUrl}, ${AT_ONCE} at a time`);
 
-  const tally = { hit: 0, made: 0, failed: [] };
+  const tally = { hit: 0, made: 0, failed: [], timedOut };
   async function warm(url) {
     for (let attempt = 1; attempt <= 5; attempt++) {
-      const r = await fetchImpl(url);
-      await r.arrayBuffer();
+      let r;
+      try {
+        r = await fetchImpl(url);
+        await r.arrayBuffer();
+      } catch (err) {
+        if (attempt < 5) {
+          await sleep(retryBusyBaseMs * 2 ** attempt);
+          continue;
+        }
+        return tally.failed.push(`${err?.message ?? err} ${url}`);
+      }
       if (r.ok) return tally[/hit/i.test(r.headers.get("x-cache") ?? "") ? "hit" : "made"]++;
       // 429/5xx: the resizer is busy. 404: the resizer hasn't seen the new catalog yet, and CloudFront
       // keeps that answer for a minute.
@@ -111,5 +122,5 @@ export async function warmPhotos(
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const stage = currentStage();
   const tally = await warmPhotos(stage);
-  if (tally.failed.length) process.exitCode = 1;
+  if (tally.failed.length || tally.timedOut) process.exitCode = 1;
 }

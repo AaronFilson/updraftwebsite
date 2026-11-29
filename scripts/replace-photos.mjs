@@ -84,8 +84,14 @@ if (GO && !process.exitCode && replacedIds.length) {
   if (NO_WARM) {
     console.log(`In a minute, once the shop shows the new photos, run: ${warmCmd}`);
   } else {
-    const tally = await warmPhotos(stage, { waitForIds: replacedIds, waitForUrls: uploadedUrls });
-    if (tally.failed.length) {
+    try {
+      const tally = await warmPhotos(stage, { waitForIds: replacedIds, waitForUrls: uploadedUrls });
+      if (tally.failed.length || tally.timedOut) {
+        console.log(`Some photos failed to warm; re-run: ${warmCmd}`);
+        process.exitCode = 1;
+      }
+    } catch (err) {
+      console.error(err?.message ?? err);
       console.log(`Some photos failed to warm; re-run: ${warmCmd}`);
       process.exitCode = 1;
     }
