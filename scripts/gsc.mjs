@@ -78,10 +78,14 @@ async function gscFetch(url, { method = "GET", body } = {}) {
 }
 
 const { siteEntry = [] } = await gscFetch("https://searchconsole.googleapis.com/webmasters/v3/sites");
-const match =
-  siteEntry.find((s) => s.siteUrl === `sc-domain:${SITE_HOST}`) ??
-  siteEntry.find((s) => s.siteUrl === `${SITE_URL}/`) ??
-  siteEntry.find((s) => s.siteUrl?.includes(SITE_HOST));
+const CANDIDATE_PROPERTIES = [
+  `sc-domain:${SITE_HOST}`,
+  `${SITE_URL}/`,
+  `http://${SITE_HOST}/`,
+  `https://www.${SITE_HOST}/`,
+  `http://www.${SITE_HOST}/`,
+];
+const match = CANDIDATE_PROPERTIES.map((u) => siteEntry.find((s) => s.siteUrl === u)).find(Boolean);
 
 if (!match) {
   console.log("Accessible Search Console properties:", siteEntry.map((s) => s.siteUrl).join(", ") || "(none)");
