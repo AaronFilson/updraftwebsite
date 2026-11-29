@@ -21,7 +21,7 @@ const MAIN = [
   [1600, "webp"],
   [1200, "jpeg"],
 ];
-const OTHER = MAIN.filter(([w]) => w !== 400);
+const OTHER = MAIN;
 
 const res = await fetch(`${stage.siteUrl}/api/catalog`);
 if (!res.ok) throw new Error(`${stage.siteUrl}/api/catalog answered ${res.status}`);

@@ -14,6 +14,7 @@ const pages = [
   "/terms.html",
   "/care.html",
   "/policies.html",
+  "/gifts.html",
   "/shop.html",
   "/p/fixture-bowl", // a piece's page, drawn from e2e/fixtures/pieces.json (scripts/serve.mjs --pieces)
   "/no-such-page",

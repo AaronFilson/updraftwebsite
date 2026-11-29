@@ -5,7 +5,16 @@ import { handler, _setSquare } from "../src/handler.mjs";
 import sharp from "sharp";
 import { parseRequest, handler as images, _resetCatalog, _catalogWaits } from "../src/images.mjs";
 import { _resetShell } from "../src/piece.mjs";
-import { renderPiece, structuredData, pieceTitle, parseDimensions, googleCategoryFor, GOOGLE_TAXONOMY } from "../src/piece-page.mjs";
+import {
+  renderPiece,
+  structuredData,
+  pieceTitle,
+  parseDimensions,
+  googleCategoryFor,
+  colorOf,
+  morePieces,
+  GOOGLE_TAXONOMY,
+} from "../src/piece-page.mjs";
 
 const SQUARE_PHOTO = "https://items-images-sandbox.s3.us-west-2.amazonaws.com/files/abc/original.jpeg";
 
@@ -187,7 +196,7 @@ test("a piece's page has its name, price, photos, words and product data, and no
   assert.match(res.body, /<meta property="og:image:alt" content="Celadon bowl — Cone 10 porcelain · celadon · 8″ × 3½″">/);
   assert.match(
     res.body,
-    /<meta name="description" content="Cone 10 porcelain · celadon · 8″ × 3½″\. Handmade in Tacoma by Updraft Pottery Studio\.">/,
+    /<meta name="description" content="Cone 10 porcelain · celadon · 8″ × 3½″\. Thrown in Tacoma\. Handmade by Updraft Pottery Studio\.">/,
   );
   assert.match(res.body, /<meta property="product:price:amount" content="65\.00">/);
   assert.match(res.body, /<link rel="canonical" href="\/p\/I1">/);
@@ -209,7 +218,10 @@ test("a piece's page has its name, price, photos, words and product data, and no
     },
   ]);
   assert.equal(product.material, "Porcelain");
+  assert.equal(product.color, "Celadon green");
   assert.equal(product.countryOfOrigin, "US");
+  assert.match(res.body, /class="zoom"/);
+  assert.match(res.body, /Double-boxed insured US shipping/);
   assert.deepEqual(product.depth, { "@type": "QuantitativeValue", value: 8, unitCode: "INH" });
   assert.deepEqual(product.width, { "@type": "QuantitativeValue", value: 8, unitCode: "INH" });
   assert.deepEqual(product.height, { "@type": "QuantitativeValue", value: 3.5, unitCode: "INH" });
@@ -280,16 +292,61 @@ test("3D dimensions, Google categories, and separate item vs shipping weights ar
   assert.deepEqual(pickupOnly.width, { "@type": "QuantitativeValue", value: 8, unitCode: "INH" });
   assert.deepEqual(pickupOnly.height, { "@type": "QuantitativeValue", value: 5, unitCode: "INH" });
   assert.equal(pickupOnly.weight, undefined, "shipLb/itemLb absent leaves Product.weight unset rather than faking it");
-  assert.equal(pickupOnly.category.codeValue, "11");
+  assert.ok(pickupOnly.category.codeValue === "11");
   assert.equal(pickupOnly.offers[0].shippingDetails.doesNotShip, true);
+  assert.deepEqual(pickupOnly.offers[0].availableDeliveryMethod, ["https://schema.org/OnSitePickup"]);
+  const pickupHtml = renderPiece({
+    item: {
+      id: "P1",
+      name: "Large sculpture",
+      description: "Cone 10 · 8″ × 5″",
+      variations: [{ id: "V", name: "R", price: 20000, stock: 1 }],
+    },
+    items: [],
+    shell: null,
+    site: "",
+  });
+  assert.match(pickupHtml, /Tacoma studio pickup only — not available for shipping/);
 });
 
-test("piece titles include 'Handmade pottery' when short enough, and stay within 60 characters", () => {
+test("piece titles include 'Handmade pottery', clay material, or 'Pottery' when <= 60 characters", () => {
   assert.equal(pieceTitle({ name: "Lantern bowl" }), "Lantern bowl – Handmade pottery | Updraft Pottery Studio");
-  assert.equal(pieceTitle({ name: "Celadon footed bowl" }), "Celadon footed bowl | Updraft Pottery Studio");
+  assert.equal(
+    pieceTitle({ name: "Celadon footed bowl", description: "Cone 10 porcelain" }),
+    "Celadon footed bowl – Porcelain | Updraft Pottery Studio",
+  );
+  assert.equal(pieceTitle({ name: "Celadon footed bowl" }), "Celadon footed bowl – Pottery | Updraft Pottery Studio");
   assert.equal(pieceTitle({ name: "Ceramic vessel" }), "Ceramic vessel | Updraft Pottery Studio");
   assert.ok(pieceTitle({ name: "Lantern bowl" }).length <= 60);
-  assert.ok(pieceTitle({ name: "Celadon footed bowl" }).length <= 60);
+  assert.ok(pieceTitle({ name: "Celadon footed bowl", description: "Cone 10 porcelain" }).length <= 60);
+
+  assert.equal(colorOf({ name: "Bowl", description: "Sage-green Tacoma crackle" }), "Sage green");
+  assert.equal(colorOf({ name: "Plain pot", description: "Cone 10 stoneware" }), null);
+
+  const mk = (id, category, stock = 1) => ({
+    id,
+    name: id,
+    category,
+    description: "",
+    variations: [{ id: `${id}v`, price: 1000, stock }],
+  });
+  const catalog = [
+    mk("B1", "Bowls"),
+    mk("B2", "Bowls"),
+    mk("V1", "Vases"),
+    mk("P1", "Plates"),
+    mk("B3", "Bowls"),
+    mk("V2", "Vases"),
+    mk("M1", "Mugs"),
+  ];
+  const siblingsForV1 = morePieces(catalog[2], catalog, 4);
+  assert.equal(siblingsForV1[0].id, "V2", "same-category piece is prioritized first");
+  assert.equal(siblingsForV1.length, 4);
+  const siblingsForB1 = morePieces(catalog[0], catalog, 4);
+  assert.deepEqual(
+    siblingsForB1.slice(0, 2).map((i) => i.category),
+    ["Bowls", "Bowls"],
+  );
 });
 
 test("a piece's page goes into the site's shell; without one it's a plain page kept out of search", async (t) => {
@@ -309,6 +366,8 @@ test("a piece's page goes into the site's shell; without one it's a plain page k
   assert.match(html, /<main id="main"><div class="wrap piece-page">/);
   assert.match(html, /<a href="\/policies\.html">Shipping, pickup &amp; returns<\/a>/, "the shell's menu has the policy page");
   assert.match(html, /<p class="price">Sold<\/p>/);
+  assert.match(html, /<span class="sold-badge">Sold<\/span>/);
+  assert.match(html, /href="#signup"/);
   assert.ok(!html.includes("Buy in the shop"), "a sold piece has no way to buy");
   assert.ok(!html.includes("noindex"));
   assert.equal(ld(html)["@graph"][0].offers[0].availability, "https://schema.org/SoldOut");
@@ -374,11 +433,13 @@ test("the pieces' sitemap and Atom feed list pieces with dates and photos", asyn
   assert.ok(merchant.body.includes('xmlns:g="http://base.google.com/ns/1.0"'));
   assert.ok(merchant.body.includes("<g:id>I1</g:id>"));
   assert.ok(merchant.body.includes("<g:identifier_exists>no</g:identifier_exists>"));
+  assert.ok(!merchant.body.includes("<g:brand>"), "omit g:brand when identifier_exists=no");
   assert.ok(merchant.body.includes("<g:availability>in_stock</g:availability>"));
   assert.ok(merchant.body.includes("<g:price>65.00 USD</g:price>"));
   assert.ok(merchant.body.includes("<g:google_product_category>3498</g:google_product_category>"));
   assert.ok(merchant.body.includes("<g:product_type>Bowls</g:product_type>"));
   assert.ok(merchant.body.includes("<g:material>Porcelain</g:material>"));
+  assert.ok(merchant.body.includes("<g:color>Celadon green</g:color>"));
   assert.ok(merchant.body.includes("<g:product_length>8 in</g:product_length>"));
   assert.ok(merchant.body.includes("<g:product_width>8 in</g:product_width>"));
   assert.ok(merchant.body.includes("<g:product_height>3.5 in</g:product_height>"));
@@ -388,4 +449,12 @@ test("the pieces' sitemap and Atom feed list pieces with dates and photos", asyn
   assert.ok(merchant.body.includes("<g:country>US</g:country><g:service>Ground</g:service><g:price>52.00 USD</g:price>"));
   assert.equal([...merchant.body.matchAll(/<g:image_link>/g)].length, 1);
   assert.equal([...merchant.body.matchAll(/<g:additional_image_link>/g)].length, 1);
+
+  const soldMerchant = await (async () => {
+    const sold = fakeCatalog();
+    sold.inventory = { batchGetCounts: async () => iter([{ catalogObjectId: "V1", quantity: "0", calculatedAt: "2000-01-01T00:00:00Z" }]) };
+    _setSquare(sold);
+    return get("/p/merchant.xml");
+  })();
+  assert.ok(!soldMerchant.body.includes("<g:id>I1</g:id>"), "permanently sold one-of-a-kind piece omitted from merchant.xml");
 });

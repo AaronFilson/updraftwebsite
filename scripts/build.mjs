@@ -17,6 +17,7 @@ import { minify } from "html-minifier-terser";
 import { currentStage } from "./stage.mjs";
 import { INDEXNOW_KEY } from "./indexnow.mjs";
 import { priceText, specLine } from "../backend/src/piece-page.mjs";
+import { availableNow } from "../site/js/shop-logic.js";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const SRC = path.join(ROOT, "site");
@@ -54,6 +55,7 @@ const NAV = [
     "Shop",
     [
       ["/shop.html", "All pieces"],
+      ["/gifts.html", "Pottery gifts"],
       ["/care.html", "Care & use"],
       ["/policies.html", "Shipping, pickup & returns"],
     ],
@@ -203,14 +205,19 @@ async function gallery(file, meta, { eagerFirst = false, only = undefined } = {}
   return `<div class="gallery">${items.map((e, i) => figureHtml(e, meta, eagerFirst && (i === 0 ? "high" : i < EAGER_TILES), only)).join("\n")}</div>`;
 }
 
-// Hero slideshow of the artist photos, newest number first (09 -> 01). Only the first slide loads
-// with the page; the script swaps data-srcset -> srcset one slide ahead of showing it.
-// It and the About gallery both use only the 800px files (HERO_WIDTHS), so each photo downloads once.
+// Hero slideshow: 3 featured pottery pieces first so finished work appears above the fold,
+// followed by artist photos newest number first (09 -> 01). Only the first slide loads with the page;
+// the script swaps data-srcset -> srcset one slide ahead of showing it.
+// Uses 800px files (HERO_WIDTHS) so photos shared with galleries download once.
 const HERO_WIDTHS = [800];
+const HERO_WORK_IMAGES = ["images/work/08.jpg", "images/work/06.jpg", "images/work/04.jpg"];
 async function heroShow(meta) {
-  const entries = JSON.parse(await readFile(path.join(SRC, "data", "artist.json"), "utf8")).sort((a, b) =>
+  const workByImage = new Map(JSON.parse(await readFile(path.join(SRC, "data", "work.json"), "utf8")).map((e) => [e.image, e]));
+  const featuredWork = HERO_WORK_IMAGES.map((img) => workByImage.get(img)).filter(Boolean);
+  const artistEntries = JSON.parse(await readFile(path.join(SRC, "data", "artist.json"), "utf8")).sort((a, b) =>
     b.image.localeCompare(a.image, undefined, { numeric: true }),
   );
+  const entries = [...featuredWork, ...artistEntries];
   const sizes = "(min-width:700px) 46vw, 100vw";
   const slides = entries.map((e, i) => {
     const m = meta[e.image];
@@ -227,7 +234,7 @@ async function heroShow(meta) {
 <figcaption>${esc(e.title)}</figcaption>
 </figure>`;
   });
-  return `<div class="hero-show" role="group" aria-roledescription="slideshow" aria-label="Photos of the potter and the Pacific Northwest">
+  return `<div class="hero-show" role="group" aria-roledescription="slideshow" aria-label="Photos of handmade pottery, the potter, and the Pacific Northwest">
 ${slides.join("\n")}
 <button class="hero-pause" type="button" aria-label="Pause slideshow" hidden><span aria-hidden="true"></span></button>
 </div>`;
@@ -370,6 +377,7 @@ const CRUMBS = {
   "terms.html": [["Home", "/"], ["Ceramic terms"]],
   "care.html": [["Home", "/"], ["Shop", "/shop.html"], ["Care & use"]],
   "policies.html": [["Home", "/"], ["Shop", "/shop.html"], ["Shipping, pickup & returns"]],
+  "gifts.html": [["Home", "/"], ["Shop", "/shop.html"], ["Pottery gifts"]],
 };
 
 function crumbsHtml(name) {
@@ -418,7 +426,7 @@ function termsSchema(terms, url) {
 }
 
 // Structured data (@graph) per static page. Piece pages get Product + BreadcrumbList from backend/src/piece-page.mjs.
-function pageSchema(name, html, { ogs, icon512, email, meta, archive, terms, catalog }) {
+function pageSchema(name, html, { ogs, icon512, email, meta, archive, terms, catalog, kilnsMod }) {
   if (name === SHELL || name === "error.html" || /<meta name="robots" content="noindex"/.test(html)) return null;
   const url = pageUrl(name);
   const storeId = `${SITE_URL}/#store`;
@@ -532,21 +540,26 @@ function pageSchema(name, html, { ogs, icon512, email, meta, archive, terms, cat
           "@type": "Article",
           "@id": `${url}#kiln-shed`,
           url: `${url}#kiln-shed`,
-          headline: "The updraft kiln shed",
-          description: "Housing the propane updraft kiln at Updraft Pottery Studio in Tacoma, Washington.",
+          headline: "The propane updraft kiln in Tacoma",
+          description: "Building the concrete pad, burner plumbing, vent hood, and firebrick updraft kiln in Tacoma, Washington.",
+          datePublished: "2024-01-01",
+          dateModified: kilnsMod,
           image: SITE_URL + largestWebp(meta["images/kiln-shed/01.jpg"]),
-          author: { "@type": "Person", "@id": personId, name: "Aaron Filson" },
-          publisher: { "@type": "OnlineStore", "@id": storeId, name: SITE_NAME },
+          author: { "@type": "Person", "@id": personId, name: "Aaron Filson", url: pageUrl("about.html") },
+          publisher: { "@type": "OnlineStore", "@id": storeId, name: SITE_NAME, logo: SITE_URL + icon512 },
         },
         {
           "@type": "Article",
           "@id": `${url}#soda-kiln`,
           url: `${url}#soda-kiln`,
-          headline: "The soda kiln",
-          description: "Building and firing a salt and soda kiln at Elinor Maroney's studio in Covington, Washington.",
+          headline: "The salt and soda kiln in Covington",
+          description:
+            "Building and firing a salt and soda kiln with a steel swing door at Elinor Maroney's studio in Covington, Washington.",
+          datePublished: "2024-01-01",
+          dateModified: kilnsMod,
           image: SITE_URL + largestWebp(meta["images/soda-kiln/01.jpg"]),
-          author: { "@type": "Person", "@id": personId, name: "Aaron Filson" },
-          publisher: { "@type": "OnlineStore", "@id": storeId, name: SITE_NAME },
+          author: { "@type": "Person", "@id": personId, name: "Aaron Filson", url: pageUrl("about.html") },
+          publisher: { "@type": "OnlineStore", "@id": storeId, name: SITE_NAME, logo: SITE_URL + icon512 },
         },
       ],
     };
@@ -611,11 +624,14 @@ function headMeta(name, html, shared) {
     `<meta name="theme-color" content="${BG.dark}" media="(prefers-color-scheme: dark)">`,
   ];
   if (!INDEXABLE) tags.push(`<meta name="robots" content="noindex">`);
-  // The piece shell gets its address and preview from the API, per piece (backend/src/piece-page.mjs).
+  // The piece shell gets its per-piece address and preview from the API (backend/src/piece-page.mjs),
+  // while still exposing the Atom feed link in <head>.
+  if (INDEXABLE && !/<meta name="robots" content="noindex"/.test(html)) {
+    tags.push(`<link rel="alternate" type="application/atom+xml" title="${SITE_NAME} — Available Pieces" href="${SITE_URL}/p/feed.xml">`);
+  }
   if (INDEXABLE && name !== SHELL && !/<meta name="robots" content="noindex"/.test(html)) {
     tags.push(
       `<link rel="canonical" href="${pageUrl(name)}">`,
-      `<link rel="alternate" type="application/atom+xml" title="${SITE_NAME} — Available Pieces" href="${SITE_URL}/p/feed.xml">`,
       `<meta property="og:site_name" content="${SITE_NAME}">`,
       `<meta property="og:type" content="website">`,
       `<meta property="og:title" content="${title}">`,
@@ -685,18 +701,18 @@ async function loadPrerenderCatalog() {
 }
 
 const sizedCatalogUrl = (url, w, f) => `/api/img?u=${encodeURIComponent(url)}&w=${w}&f=${f}`;
-function catalogPic(url, sizes) {
+function catalogPic(url, sizes, alt = "") {
   const set = (f) => [400, 800].map((w) => `${sizedCatalogUrl(url, w, f)} ${w}w`).join(", ");
   return (
     `<picture><source type="image/avif" srcset="${esc(set("avif"))}" sizes="${sizes}">` +
-    `<img src="${esc(sizedCatalogUrl(url, 400, "webp"))}" srcset="${esc(set("webp"))}" sizes="${sizes}" width="800" height="800" alt="" loading="lazy" decoding="async"></picture>`
+    `<img src="${esc(sizedCatalogUrl(url, 400, "webp"))}" srcset="${esc(set("webp"))}" sizes="${sizes}" width="800" height="800" alt="${esc(alt)}" loading="lazy" decoding="async"></picture>`
   );
 }
 
 const PH_BODY = '<div class="ph"></div><div class="card-body"><span class="ph-title">&nbsp;</span><span class="price">&nbsp;</span></div>';
 
 function renderAvailable(items) {
-  const open = items.filter((i) => (i.variations ?? []).some((v) => (v.stock ?? null) !== 0)).slice(0, 4);
+  const open = availableNow(items, 4);
   if (!open.length) {
     return {
       attrs: ' aria-busy="true"',
@@ -705,9 +721,11 @@ function renderAvailable(items) {
   }
   const cards = open.map((i) => {
     const img = i.images?.[0] ?? i.image;
+    const spec = specLine(i.description);
+    const alt = spec ? `${i.name} — ${spec}` : i.name;
     return (
       `<a class="card product-link" href="/p/${esc(i.id)}">` +
-      (img ? catalogPic(img, "(max-width: 599px) 46vw, 260px") : '<div class="ph"></div>') +
+      (img ? catalogPic(img, "(max-width: 599px) 46vw, 260px", alt) : '<div class="ph"></div>') +
       `<div class="card-body"><h3>${esc(i.name)}</h3><span class="price">${esc(priceText(i))}</span></div></a>`
     );
   });
@@ -724,9 +742,10 @@ function renderShopCards(items) {
   const cards = items.map((i) => {
     const img = i.images?.[0] ?? i.image;
     const spec = specLine(i.description);
+    const alt = spec ? `${i.name} — ${spec}` : i.name;
     return (
       `<article class="card"><a class="media" href="/p/${esc(i.id)}" tabindex="-1" aria-hidden="true">` +
-      (img ? catalogPic(img, "(max-width: 599px) 46vw, 300px") : '<div class="ph"></div>') +
+      (img ? catalogPic(img, "(max-width: 599px) 46vw, 300px", alt) : '<div class="ph"></div>') +
       `</a><div class="card-body"><h3><a href="/p/${esc(i.id)}">${esc(i.name)}</a></h3>` +
       (spec ? `<p class="spec">${esc(spec)}</p>` : "") +
       `<div class="row"><span class="price">${esc(priceText(i))}</span></div></div></article>`
@@ -745,23 +764,31 @@ const PAGE_SOURCES = {
   "terms.html": ["site/terms.html", "site/data/terms.json"],
   "care.html": ["site/care.html"],
   "policies.html": ["site/policies.html", "site/data/site.json"],
+  "gifts.html": ["site/gifts.html"],
   "shop.html": ["site/shop.html"],
 };
 
-async function lastMod(pageName) {
+async function lastMod(pageName, catalogLatest = "") {
   const files = PAGE_SOURCES[pageName] ?? [`site/${pageName}`];
+  let mod = "";
   try {
     const out = execFileSync("git", ["log", "-1", "--format=%cs", "--", ...files], {
       cwd: ROOT,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(out)) return out;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(out)) mod = out;
   } catch {
-    /* git unavailable or shallow checkout: fall back to file mtime */
+    /* git unavailable: fall back to file mtime */
   }
-  const times = await Promise.all(files.map(async (f) => (await stat(path.join(ROOT, f))).mtimeMs));
-  return new Date(Math.max(...times)).toISOString().slice(0, 10);
+  if (!mod) {
+    const times = await Promise.all(files.map(async (f) => (await stat(path.join(ROOT, f))).mtimeMs));
+    mod = new Date(Math.max(...times)).toISOString().slice(0, 10);
+  }
+  if ((pageName === "index.html" || pageName === "shop.html") && catalogLatest && catalogLatest > mod) {
+    return catalogLatest;
+  }
+  return mod;
 }
 
 await rm(OUT, { recursive: true, force: true });
@@ -835,7 +862,25 @@ const common = (current, js = assets.site) => ({
   "{{contactEmail}}": esc(email),
   "{{signup}}": signup, // in the footer; the home page places it mid-page instead
 });
-const shared = { ogs, apple, icon512, email, pinterestVerify, meta, archive: archiveData, terms: termsData, catalog: catalogData };
+const catalogLatest =
+  catalogData
+    .map((i) => i.updatedAt?.slice(0, 10) ?? "")
+    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .sort()
+    .at(-1) ?? "";
+const kilnsMod = await lastMod("kilns.html");
+const shared = {
+  ogs,
+  apple,
+  icon512,
+  email,
+  pinterestVerify,
+  meta,
+  archive: archiveData,
+  terms: termsData,
+  catalog: catalogData,
+  kilnsMod,
+};
 const available = renderAvailable(catalogData);
 const shopCards = renderShopCards(catalogData);
 
@@ -887,6 +932,7 @@ const sizes = {
   ),
   "terms.html": await page("terms.html", { ...common("/terms.html"), "<!--terms-->": termsHtml(termsData) }, shared),
   "care.html": await page("care.html", common("/care.html"), shared),
+  "gifts.html": await page("gifts.html", common("/gifts.html"), shared),
   ...(email ? { "policies.html": await page("policies.html", common("/policies.html"), shared) } : {}),
   "shop.html": await page(
     "shop.html",
@@ -928,9 +974,11 @@ if (INDEXABLE) await writeFile(path.join(OUT, `${INDEXNOW_KEY}.txt`), `${INDEXNO
 // sitemap.xml names two: this build's pages (with their high-res gallery photos and last-modified dates),
 // and every piece's page, which the API lists from Square (/p/sitemap.xml, backend/src/piece.mjs).
 if (SITE_URL && INDEXABLE) {
+  const mods = [];
   const urlEntries = await Promise.all(
     indexable.map(async (n) => {
-      const mod = await lastMod(n);
+      const mod = await lastMod(n, catalogLatest);
+      mods.push(mod);
       const imgs = (pageImages[n] ?? [])
         .map((u) => `\n    <image:image><image:loc>${esc(SITE_URL + u)}</image:loc></image:image>`)
         .join("");
@@ -939,6 +987,7 @@ if (SITE_URL && INDEXABLE) {
         : `  <url><loc>${esc(pageUrl(n))}</loc><lastmod>${mod}</lastmod></url>`;
     }),
   );
+  const maxStaticMod = mods.sort().at(-1) ?? "";
   await writeFile(
     path.join(OUT, "sitemap-pages.xml"),
     `<?xml version="1.0" encoding="UTF-8"?>
@@ -951,8 +1000,8 @@ ${urlEntries.join("\n")}
     path.join(OUT, "sitemap.xml"),
     `<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <sitemap><loc>${SITE_URL}/sitemap-pages.xml</loc></sitemap>
-  <sitemap><loc>${SITE_URL}/p/sitemap.xml</loc></sitemap>
+  <sitemap><loc>${SITE_URL}/sitemap-pages.xml</loc>${maxStaticMod ? `<lastmod>${maxStaticMod}</lastmod>` : ""}</sitemap>
+  <sitemap><loc>${SITE_URL}/p/sitemap.xml</loc>${catalogLatest ? `<lastmod>${catalogLatest}</lastmod>` : ""}</sitemap>
 </sitemapindex>
 `,
   );

@@ -167,8 +167,10 @@ test("cards link to each piece's own page, and search engines get the list of th
   await expect(page.locator("#p-item-jar")).toBeVisible();
   await expect(page.locator("#p-item-bowl h3 a")).toHaveAttribute("href", "/p/item-bowl");
   await expect(page.locator("#p-item-bowl a.media")).toHaveAttribute("href", "/p/item-bowl");
-  const data = JSON.parse(await page.locator('head script[type="application/ld+json"]').last().textContent());
-  expect(data.itemListElement.map((e) => [e.position, e.url.replace(/^.*\/p\//, "/p/")])).toEqual([
+  const scripts = page.locator('head script[type="application/ld+json"]');
+  await expect(scripts).toHaveCount(1);
+  const data = JSON.parse(await scripts.first().textContent());
+  expect(data["@graph"][0].mainEntity.itemListElement.map((e) => [e.position, e.url.replace(/^.*\/p\//, "/p/")])).toEqual([
     [1, "/p/item-bowl"],
     [2, "/p/item-jar"],
   ]);

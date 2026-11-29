@@ -72,11 +72,29 @@ async function renderProducts() {
     }
     box.replaceChildren(...items.map(productCard));
     renderFilters(items);
-    // The list of pieces for search engines; each piece's own page has its price and availability.
-    const existing = document.getElementById("shop-itemlist");
-    const data = existing ?? Object.assign(document.createElement("script"), { id: "shop-itemlist", type: "application/ld+json" });
-    data.textContent = JSON.stringify(productData(items, location.origin));
-    if (!existing) document.head.append(data);
+    // Keep the head CollectionPage JSON-LD's ItemList in sync without emitting a duplicate script block.
+    const itemList = { "@type": "ItemList", itemListElement: productData(items, location.origin).itemListElement };
+    const headLd = document.querySelector('head script[type="application/ld+json"]:not(#shop-itemlist)');
+    let merged = false;
+    if (headLd?.textContent) {
+      try {
+        const parsed = JSON.parse(headLd.textContent);
+        const pageNode = parsed?.["@graph"]?.find((n) => n["@type"] === "CollectionPage");
+        if (pageNode) {
+          pageNode.mainEntity = itemList;
+          headLd.textContent = JSON.stringify(parsed);
+          merged = true;
+        }
+      } catch {
+        /* malformed static block: fall back to dedicated #shop-itemlist */
+      }
+    }
+    if (!merged) {
+      const existing = document.getElementById("shop-itemlist");
+      const data = existing ?? Object.assign(document.createElement("script"), { id: "shop-itemlist", type: "application/ld+json" });
+      data.textContent = JSON.stringify(productData(items, location.origin));
+      if (!existing) document.head.append(data);
+    }
     openFromHash(); // a link to one piece: /shop.html#p-ITEM
   } catch {
     box.innerHTML = '<p class="empty">The shop is unavailable right now. Please try again later.</p>';
@@ -175,9 +193,11 @@ function productCard(item) {
   };
   const media = Object.assign(document.createElement("a"), { className: "media", href, tabIndex: -1, onclick: openHere });
   media.setAttribute("aria-hidden", "true");
+  const specText = specLine(item.description);
+  const alt = specText ? `${item.name} — ${specText}` : item.name;
   media.append(
     item.image
-      ? picture(item.image, { sizes: "(max-width: 599px) 46vw, 300px" })
+      ? picture(item.image, { sizes: "(max-width: 599px) 46vw, 300px", alt })
       : Object.assign(document.createElement("div"), { className: "ph" }),
   );
   const soldBadge = Object.assign(document.createElement("span"), { className: "sold-badge", textContent: "Sold" });

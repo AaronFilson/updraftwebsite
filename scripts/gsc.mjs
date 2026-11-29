@@ -5,6 +5,7 @@
 //   npm run gsc -- --no-inspect        skip per-URL inspection (faster)
 //   npm run gsc -- --inspect <url>     print full URL inspection JSON for one URL
 //   npm run gsc -- --submit-sitemap    submit https://updraftpotterystudio.com/sitemap.xml
+//   npm run gsc -- --submit-feed       submit https://updraftpotterystudio.com/p/feed.xml
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -17,6 +18,7 @@ const days = Math.max(1, Number(opt("--days") ?? 28));
 const inspectOne = opt("--inspect");
 const skipInspect = args.includes("--no-inspect");
 const submitSitemap = args.includes("--submit-sitemap");
+const submitFeed = args.includes("--submit-feed");
 
 function loadAdc() {
   const file =
@@ -98,6 +100,14 @@ if (submitSitemap) {
   console.log(`Submitted sitemap: ${sm}`);
 }
 
+if (submitFeed) {
+  const feedUrl = `${SITE_URL}/p/feed.xml`;
+  await gscFetch(`https://searchconsole.googleapis.com/webmasters/v3/sites/${encProp}/sitemaps/${encodeURIComponent(feedUrl)}`, {
+    method: "PUT",
+  });
+  console.log(`Submitted feed: ${feedUrl}`);
+}
+
 if (inspectOne) {
   const out = await gscFetch("https://searchconsole.googleapis.com/v1/urlInspection/index:inspect", {
     method: "POST",
@@ -169,6 +179,7 @@ if (!skipInspect) {
     "/terms.html",
     "/care.html",
     "/policies.html",
+    "/gifts.html",
   ].map((p) => `${SITE_URL}${p}`);
   let pieceUrls = [];
   try {
