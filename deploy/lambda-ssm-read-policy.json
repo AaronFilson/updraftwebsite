@@ -6,6 +6,12 @@
       "Effect": "Allow",
       "Action": "ssm:GetParameter",
       "Resource": "arn:aws:ssm:us-east-1:724654236968:parameter/updraft/*"
+    },
+    {
+      "Sid": "InvalidatePiecePagesOnSale",
+      "Effect": "Allow",
+      "Action": "cloudfront:CreateInvalidation",
+      "Resource": "arn:aws:cloudfront::724654236968:distribution/*"
     }
   ]
 }

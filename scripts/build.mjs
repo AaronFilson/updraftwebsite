@@ -599,7 +599,7 @@ function pageSchema(name, html, { ogs, icon512, email, meta, archive, terms, cat
 
 // Head tags shared by every page; title and description are read from the page itself.
 function headMeta(name, html, shared) {
-  const { ogs, apple } = shared;
+  const { ogs, apple, pinterestVerify } = shared;
   const og = ogs[name] ?? ogs.default;
   const title = html.match(/<title>(.*?)<\/title>/)?.[1] ?? SITE_NAME;
   const desc = html.match(/<meta name="description" content="([^"]*)"/)?.[1];
@@ -626,6 +626,7 @@ function headMeta(name, html, shared) {
       `<meta property="og:image:height" content="630">`,
       `<meta property="og:image:alt" content="${esc(og.alt)}">`,
       `<meta name="twitter:card" content="summary_large_image">`,
+      ...(name === "index.html" && pinterestVerify ? [`<meta name="p:domain_verify" content="${esc(pinterestVerify)}">`] : []),
     );
   }
   const schema = pageSchema(name, html, shared);
@@ -811,6 +812,9 @@ function renderBanner(b, now = Date.now()) {
 const siteData = await readData("site.json");
 const email = siteData.contactEmail?.trim() ?? "";
 if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error(`site.json contactEmail looks wrong: ${email}`);
+const pinterestVerify = siteData.pinterestVerify?.trim() ?? "";
+if (pinterestVerify && !/^[A-Za-z0-9_-]{16,64}$/.test(pinterestVerify))
+  throw new Error(`site.json pinterestVerify looks wrong: ${pinterestVerify}`);
 const mailto = email ? `<a href="mailto:${esc(email)}">${esc(email)}</a>` : "";
 const bannerHtml = renderBanner(siteData.banner);
 
@@ -831,7 +835,7 @@ const common = (current, js = assets.site) => ({
   "{{contactEmail}}": esc(email),
   "{{signup}}": signup, // in the footer; the home page places it mid-page instead
 });
-const shared = { ogs, apple, icon512, email, meta, archive: archiveData, terms: termsData, catalog: catalogData };
+const shared = { ogs, apple, icon512, email, pinterestVerify, meta, archive: archiveData, terms: termsData, catalog: catalogData };
 const available = renderAvailable(catalogData);
 const shopCards = renderShopCards(catalogData);
 

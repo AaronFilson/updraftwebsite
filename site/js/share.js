@@ -4,7 +4,7 @@
  * @param {HTMLElement} statusEl
  */
 export async function sharePiece(item, statusEl) {
-  const url = `${location.origin}/p/${encodeURIComponent(item.id)}`;
+  const url = `${location.origin}/p/${encodeURIComponent(item.id)}?utm_source=share`;
   if (navigator.share) {
     try {
       await navigator.share({ title: item.name, url });

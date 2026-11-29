@@ -210,6 +210,19 @@ export function parseDimensions(item) {
   return base;
 }
 
+/** WA Zone 3 and US Zone 8 label ceilings in whole dollars for one packed parcel, or null when unshippable. */
+function shippingRatesFor(shipLb) {
+  if (!(shipLb > 0)) return null;
+  const maxForZone = (zone) => {
+    const ups = labelDollars("ups", zone, shipLb);
+    if (ups === null) return null;
+    return Math.ceil(Math.max(ups, labelDollars("usps", zone, shipLb) ?? 0));
+  };
+  const wa = maxForZone(3);
+  const us = maxForZone(8);
+  return wa === null || us === null ? null : { wa, us };
+}
+
 /** OfferShippingDetails for one parcel (WA Zone 3 + US Zone 8 ceiling + packed weight), or doesNotShip when pickup-only. */
 function shippingDetailsFor(shipLb) {
   if (!(shipLb > 0)) {
@@ -219,14 +232,9 @@ function shippingDetailsFor(shipLb) {
       shippingDestination: { "@type": "DefinedRegion", addressCountry: "US" },
     };
   }
-  const maxForZone = (zone) => {
-    const ups = labelDollars("ups", zone, shipLb);
-    if (ups === null) return null;
-    return Math.ceil(Math.max(ups, labelDollars("usps", zone, shipLb) ?? 0));
-  };
-  const wa = maxForZone(3);
-  const us = maxForZone(8);
-  if (wa === null || us === null) return null;
+  const rates = shippingRatesFor(shipLb);
+  if (!rates) return null;
+  const { wa, us } = rates;
   const handlingTime = { "@type": "QuantitativeValue", minValue: 1, maxValue: 2, unitCode: "DAY" };
   const weight = qvLb(shipLb);
   return [
@@ -486,5 +494,69 @@ export function piecesFeed(items, site) {
     `  <author><name>Aaron Filson</name></author>\n` +
     `${entries.join("\n")}\n` +
     `</feed>\n`
+  );
+}
+
+/**
+ * Google Merchant Center + Pinterest Catalogs RSS 2.0 XML product feed (/p/merchant.xml).
+ * Lists every unarchived piece with live availability (in_stock / out_of_stock), explicit
+ * identifier_exists=no for one-of-a-kind handmade work, Google Product Taxonomy ID, 3D dimensions,
+ * item + shipping weights, and WA / US Ground shipping rates.
+ */
+export function piecesMerchantFeed(items, site) {
+  const entries = items.flatMap((item) => {
+    const many = item.variations.length > 1;
+    const url = `${site}/p/${item.id}`;
+    const photos = photosOf(item);
+    const dims = parseDimensions(item);
+    const gpc = googleCategoryFor(item);
+    const rates = shippingRatesFor(item.shipLb);
+    const desc = item.description?.trim() || metaDescription(item);
+    return item.variations.map((v) => {
+      const id = many ? `${item.id}-${v.id}` : item.id;
+      const title = many ? `${item.name} (${v.name})` : item.name;
+      const fields = [
+        `<g:id>${esc(id)}</g:id>`,
+        ...(many ? [`<g:item_group_id>${esc(item.id)}</g:item_group_id>`] : []),
+        `<title>${esc(title)}</title>`,
+        `<description>${esc(desc)}</description>`,
+        `<link>${esc(url)}</link>`,
+        ...(photos[0] ? [`<g:image_link>${esc(site + sized(photos[0], 1200, "jpeg"))}</g:image_link>`] : []),
+        ...photos.slice(1, 11).map((p) => `<g:additional_image_link>${esc(site + sized(p, 1200, "jpeg"))}</g:additional_image_link>`),
+        `<g:availability>${isOpen(v) ? "in_stock" : "out_of_stock"}</g:availability>`,
+        `<g:price>${(v.price / 100).toFixed(2)} ${esc(v.currency ?? "USD")}</g:price>`,
+        `<g:condition>new</g:condition>`,
+        `<g:brand>${SITE_NAME}</g:brand>`,
+        `<g:identifier_exists>no</g:identifier_exists>`,
+        `<g:google_product_category>${esc(gpc.codeValue)}</g:google_product_category>`,
+        ...(item.category ? [`<g:product_type>${esc(item.category)}</g:product_type>`] : []),
+        `<g:material>${esc(materialOf(item))}</g:material>`,
+        ...(dims.depth ? [`<g:product_length>${+dims.depth.toFixed(3)} in</g:product_length>`] : []),
+        ...(dims.width ? [`<g:product_width>${+dims.width.toFixed(3)} in</g:product_width>`] : []),
+        ...(dims.height ? [`<g:product_height>${+dims.height.toFixed(3)} in</g:product_height>`] : []),
+        ...(item.itemLb > 0 ? [`<g:product_weight>${+Number(item.itemLb).toFixed(2)} lb</g:product_weight>`] : []),
+        ...(item.shipLb > 0 ? [`<g:shipping_weight>${+Number(item.shipLb).toFixed(2)} lb</g:shipping_weight>`] : []),
+        ...(rates
+          ? [
+              `<g:min_handling_time>1</g:min_handling_time>`,
+              `<g:max_handling_time>2</g:max_handling_time>`,
+              `<g:shipping><g:country>US</g:country><g:region>WA</g:region><g:service>Ground</g:service><g:price>${rates.wa.toFixed(2)} USD</g:price><g:min_transit_time>1</g:min_transit_time><g:max_transit_time>3</g:max_transit_time></g:shipping>`,
+              `<g:shipping><g:country>US</g:country><g:service>Ground</g:service><g:price>${rates.us.toFixed(2)} USD</g:price><g:min_transit_time>1</g:min_transit_time><g:max_transit_time>6</g:max_transit_time></g:shipping>`,
+            ]
+          : []),
+      ];
+      return `    <item>\n      ${fields.join("\n      ")}\n    </item>`;
+    });
+  });
+  return (
+    `<?xml version="1.0" encoding="UTF-8"?>\n` +
+    `<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">\n` +
+    `  <channel>\n` +
+    `    <title>${SITE_NAME}</title>\n` +
+    `    <link>${esc(`${site}/shop.html`)}</link>\n` +
+    `    <description>One-of-a-kind handmade porcelain and stoneware pottery fired in Tacoma, Washington.</description>\n` +
+    `${entries.join("\n")}\n` +
+    `  </channel>\n` +
+    `</rss>\n`
   );
 }

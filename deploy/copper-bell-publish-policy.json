@@ -29,6 +29,7 @@
         "cloudfront:*Invalidation*",
         "cloudfront:*CachePolic*",
         "cloudfront:*Tag*",
+        "cloudfront:AllowVendedLogDeliveryForResource",
         "acm:*Certificate*",
         "acm:*Tags*",
         "route53:Get*",
@@ -37,6 +38,7 @@
         "cloudformation:GetTemplateSummary",
         "logs:DescribeLogGroups",
         "logs:DescribeMetricFilters",
+        "logs:*Delivery*",
         "ssm:DescribeParameters",
         "cloudwatch:DescribeAlarms"
       ],
@@ -98,7 +100,8 @@
       ],
       "Resource": [
         "arn:aws:logs:us-east-1:724654236968:log-group:/updraft/*",
-        "arn:aws:logs:us-east-1:724654236968:log-group:/aws/lambda/updraft-*"
+        "arn:aws:logs:us-east-1:724654236968:log-group:/aws/lambda/updraft-*",
+        "arn:aws:logs:us-east-1:724654236968:delivery*"
       ]
     },
     {

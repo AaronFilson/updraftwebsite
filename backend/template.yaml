@@ -4,6 +4,10 @@ Description: >
   Square catalog + checkout API for Updraft Pottery Studio (one stack per stage: updraft-api,
   updraft-staging-api). Deployed by scripts/deploy-api.mjs from deploy/stages.json.
 
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+
 Parameters:
   SquareTokenParam: { Type: String, Description: "SSM SecureString holding the Square access token, e.g. /updraft/prod/square-access-token" }
   SquareLocationId: { Type: String }
@@ -17,6 +21,10 @@ Parameters:
     Default: arn:aws:iam::724654236968:policy/updraft-lambda-ssm-read
     Description: Admin-created managed policy allowing ssm:GetParameter on /updraft/*
   AlertEmail: { Type: String, Default: "", Description: "Where alarms are emailed (SNS asks to confirm once). Empty = no alarms." }
+  DistributionId:
+    Type: String
+    Default: ""
+    Description: "Optional CloudFront distribution ID so completed checkouts immediately invalidate /p/* caches"
 
 Conditions:
   CapConcurrency: !Not [!Equals [!Ref ApiConcurrency, 0]]
@@ -74,7 +82,9 @@ Resources:
       Timeout: 30
       LoggingConfig: { LogGroup: !Ref CheckoutLogs }
       Environment:
-        Variables: { ROUTES: checkout } # merged with Globals
+        Variables:
+          ROUTES: checkout # merged with Globals
+          DISTRIBUTION_ID: !Ref DistributionId
       FunctionUrlConfig:
         AuthType: AWS_IAM # see Api
 

@@ -126,8 +126,8 @@ test("Share copies the piece's /p/ link where there's no share sheet", async ({ 
   await mockApi(page, { items: [bowl] });
   await page.goto("/shop.html#p-item-bowl");
   await dialog(page).getByRole("button", { name: "Share this piece" }).click();
-  await expect(dialog(page).locator(".piece-shared")).toHaveText(/^Link copied: http:\/\/localhost:\d+\/p\/item-bowl$/);
-  expect(await page.evaluate(() => window.__copied)).toMatch(/\/p\/item-bowl$/);
+  await expect(dialog(page).locator(".piece-shared")).toHaveText(/^Link copied: http:\/\/localhost:\d+\/p\/item-bowl\?utm_source=share$/);
+  expect(await page.evaluate(() => window.__copied)).toMatch(/\/p\/item-bowl\?utm_source=share$/);
 });
 
 const many = [

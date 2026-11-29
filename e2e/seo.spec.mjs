@@ -100,6 +100,20 @@ test("the Atom feed (/p/feed.xml) lists available pieces and skips sold ones", a
   expect(xml).not.toContain("Tenmoku jar"); // sold
 });
 
+test("the Merchant Center feed (/p/merchant.xml) exposes Google Shopping fields and stock states", async ({ request }) => {
+  const res = await request.get("/p/merchant.xml");
+  expect(res.status()).toBe(200);
+  const xml = await res.text();
+  expect(xml).toContain('xmlns:g="http://base.google.com/ns/1.0"');
+  expect(xml).toContain("<g:id>fixture-bowl</g:id>");
+  expect(xml).toContain("<g:identifier_exists>no</g:identifier_exists>");
+  expect(xml).toContain("<g:product_length>5.5 in</g:product_length>");
+  expect(xml).toContain("<g:product_weight>1.75 lb</g:product_weight>");
+  expect(xml).toContain("<g:shipping_weight>14 lb</g:shipping_weight>");
+  expect(xml).toContain("<g:availability>in_stock</g:availability>");
+  expect(xml).toContain("<g:availability>out_of_stock</g:availability>"); // fixture-jar
+});
+
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
   test("shop shows its heading and opening description for non-JS crawlers", async ({ page }) => {
