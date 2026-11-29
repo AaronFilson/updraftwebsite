@@ -1,6 +1,7 @@
-// Loads a batch of pieces into a stage's Square catalog: categories, the "Ship weight (lb)" attribute,
-// then each item with its price, description ("<glaze> · <size>" then any batch/item description), category, ship
-// weight, photos (cropped as the batch says, see scripts/listing-photo.mjs) and a stock count of 1 at the stage's location.
+// Loads a batch of pieces into a stage's Square catalog: categories, "Ship weight (lb)" and "Item weight (lb)"
+// attributes, then each item with its price, description ("<clay> · <glaze> · <size>" + body copy, parsed for
+// 3D dimensions), category (mapped to Google's Product Taxonomy), item scale weight, packed shipping weight,
+// cropped photos (see scripts/listing-photo.mjs) and a stock count of 1 at the stage's location.
 // Without --go it only prints what it would do. Items whose name is already in the catalog are skipped,
 // so a run that stopped part way can be run again.
 //   node scripts/load-items.mjs scripts/items/2026-10-13.json --stage staging        dry run
@@ -12,9 +13,10 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { currentStage } from "./stage.mjs";
 import { squareClient, squareErrorMessage } from "./square-client.mjs";
-import { ensureShipWeightAttribute, SHIP_LB_KEY } from "./ship-weight-attribute.mjs";
+import { ensureCatalogAttributes, SHIP_LB_KEY, ITEM_LB_KEY } from "./ship-weight-attribute.mjs";
 import { listingJpeg } from "./listing-photo.mjs";
 import { submitIndexNow } from "./indexnow.mjs";
+import { parseDimensions, googleCategoryFor } from "../backend/src/piece-page.mjs";
 
 const args = process.argv.slice(2);
 const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
@@ -25,10 +27,22 @@ const stage = currentStage();
 const batch = JSON.parse(readFileSync(file, "utf8"));
 const photoDir = opt("--photos") ?? batch.photoDir;
 
-// Check everything local before touching Square.
+const itemLbOf = (it) => (it.itemLb > 0 ? +Number(it.itemLb).toFixed(2) : it.itemOz > 0 ? +(Number(it.itemOz) / 16).toFixed(2) : null);
+const specOf = (it) => [it.clay ?? batch.clay, it.glaze ?? batch.glaze, it.size].filter(Boolean).join(" · ");
+
+// Check everything local before touching Square: category, 3D dimensions, item weight, shipping weight, price and photos.
 const problems = [];
 for (const it of batch.items) {
-  if (!(it.price > 0) || !(it.shipLb > 0) || !it.category || !it.size || !it.photos?.length) problems.push(`${it.name}: incomplete entry`);
+  const itemLb = itemLbOf(it);
+  const dims = parseDimensions({ ...it, description: specOf(it) });
+  if (!it.category) problems.push(`${it.name}: missing category`);
+  if (!(dims.depth > 0 && dims.width > 0 && dims.height > 0))
+    problems.push(
+      `${it.name}: missing 3D dimensions (give size like "9½″ × 3¾″" or "14″ × 9″ × 1½″", or dimensions: { length, width, height })`,
+    );
+  if (!(itemLb > 0)) problems.push(`${it.name}: missing itemLb / itemOz (all product uploads require an item weight)`);
+  if (!(it.shipLb > 0)) problems.push(`${it.name}: missing shipLb (all product uploads require a shipping weight in lb)`);
+  if (!(it.price > 0) || !it.photos?.length) problems.push(`${it.name}: incomplete entry (needs price and photos)`);
   for (const p of it.photos ?? [])
     if (!existsSync(path.join(photoDir, p))) problems.push(`${it.name}: missing photo ${path.join(photoDir, p)}`);
 }
@@ -48,8 +62,9 @@ try {
     else categories.set(o.categoryData.name, o.id);
   }
 
-  const shipDef = await ensureShipWeightAttribute(square, { dryRun: !GO });
-  console.log(`"Ship weight (lb)" attribute: ${shipDef.created ? (GO ? "created" : "would be created") : "already there"}`);
+  const attrs = await ensureCatalogAttributes(square, { dryRun: !GO });
+  console.log(`"Ship weight (lb)" attribute: ${attrs.shipLb.created ? (GO ? "created" : "would be created") : "already there"}`);
+  console.log(`"Item weight (lb)" attribute: ${attrs.itemLb.created ? (GO ? "created" : "would be created") : "already there"}`);
 
   for (const name of new Set(batch.items.map((i) => i.category))) {
     if (categories.has(name)) continue;
@@ -68,10 +83,14 @@ try {
       console.log(`skip   ${it.name} (already in the catalog)`);
       continue;
     }
-    const spec = [it.clay ?? batch.clay, it.glaze ?? batch.glaze, it.size].filter(Boolean).join(" · ");
+    const spec = specOf(it);
     const description = [spec, it.description ?? batch.description].filter(Boolean).join("\n");
+    const itemLb = itemLbOf(it);
+    const dims = parseDimensions({ ...it, description });
+    const gpc = googleCategoryFor({ ...it, description });
     console.log(
-      `${GO ? "create" : "would create"} ${it.name}  $${it.price}  [${it.category}]  ship ${it.shipLb} lb  ${it.photos.length} photo(s)`,
+      `${GO ? "create" : "would create"} ${it.name}  $${it.price}  [${it.category} -> GPC ${gpc.codeValue}]  ` +
+        `${dims.depth}×${dims.width}×${dims.height}″  item ${itemLb} lb  ship ${it.shipLb} lb  ${it.photos.length} photo(s)`,
     );
     if (!GO) continue;
     const categoryId = categories.get(it.category);
@@ -80,7 +99,10 @@ try {
       object: {
         type: "ITEM",
         id: "#item",
-        customAttributeValues: { [SHIP_LB_KEY]: { customAttributeDefinitionId: shipDef.id, numberValue: String(it.shipLb) } },
+        customAttributeValues: {
+          [SHIP_LB_KEY]: { customAttributeDefinitionId: attrs.shipLb.id, numberValue: String(it.shipLb) },
+          [ITEM_LB_KEY]: { customAttributeDefinitionId: attrs.itemLb.id, numberValue: String(itemLb) },
+        },
         itemData: {
           name: it.name,
           description,

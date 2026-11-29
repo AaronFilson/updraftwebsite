@@ -2,11 +2,13 @@
 import { SQUARE_LOCATION_ID, square, onSquareReset } from "./config.mjs";
 import { applyRecentSales, stockOf, soldLines } from "./stock.mjs";
 
-// Billed shipping weight in lb of one packed piece: a catalog custom attribute on the item, set when
-// the piece is listed (see README.md, "Selling"). A piece without one can't be shipped, only picked up.
+// Packed shipping weight (ship_lb) and unpacked item scale weight (item_lb), stored as Square
+// custom attributes on each item (see scripts/ship-weight-attribute.mjs and README.md, "Selling").
+// A piece without ship_lb can't be shipped, only picked up; item_lb feeds Product.weight for Google.
 export const SHIP_LB_KEY = "ship_lb";
-const shipLbOf = (item) => {
-  const v = Object.values(item.customAttributeValues ?? {}).find((x) => x?.key === SHIP_LB_KEY);
+export const ITEM_LB_KEY = "item_lb";
+const numberAttr = (item, key) => {
+  const v = Object.values(item.customAttributeValues ?? {}).find((x) => x?.key === key);
   const lb = Number(v?.numberValue);
   return lb > 0 ? lb : null;
 };
@@ -48,7 +50,8 @@ export async function loadCatalog() {
     .filter((o) => o.type === "ITEM" && !o.isDeleted && o.itemData?.productType !== "APPOINTMENTS_SERVICE")
     .filter((o) => !o.itemData.isArchived)
     .map((o) => {
-      const shipLb = shipLbOf(o);
+      const shipLb = numberAttr(o, SHIP_LB_KEY);
+      const itemLb = numberAttr(o, ITEM_LB_KEY);
       return {
         id: o.id,
         name: o.itemData.name,
@@ -57,6 +60,7 @@ export async function loadCatalog() {
         images: (o.itemData.imageIds ?? []).map((id) => images.get(id)).filter(Boolean), // in the order set in Square
         category: categoryOf(o.itemData),
         ...(shipLb ? { shipLb } : {}),
+        ...(itemLb ? { itemLb } : {}),
         updatedAt: o.updatedAt ?? null, // the pieces' sitemap (piece-page.mjs)
         variations: (o.itemData.variations ?? [])
           .filter((v) => v.itemVariationData?.priceMoney)
