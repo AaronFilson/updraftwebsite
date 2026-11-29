@@ -8,7 +8,22 @@ export async function sha256Hex(text) {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export const getJson = (path) => fetch(`${config.apiBase}${path}`);
+/**
+ * Fetches JSON from the shop API with short jittered retries on transient 429/5xx or network errors.
+ * @param {string} path
+ * @param {{ retries?: number, baseMs?: number }} [opts]
+ */
+export async function getJson(path, { retries = 2, baseMs = 250 } = {}) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(`${config.apiBase}${path}`);
+      if ((res.status !== 429 && res.status < 500) || attempt > retries) return res;
+    } catch (err) {
+      if (attempt > retries) throw err;
+    }
+    await new Promise((ok) => setTimeout(ok, baseMs * 2 ** (attempt - 1) * (0.5 + Math.random())));
+  }
+}
 
 export async function postJson(path, data) {
   const body = JSON.stringify(data);

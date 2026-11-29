@@ -7,7 +7,7 @@
 //   node scripts/load-items.mjs scripts/items/2026-10-13.json --stage staging        dry run
 //   node scripts/load-items.mjs scripts/items/2026-10-13.json --stage staging --go   load
 //   node scripts/load-items.mjs scripts/items/2026-10-13.json --go                   production
-// Options: --photos <folder> overrides the batch file's photoDir.
+// Options: --photos <folder> overrides the batch file's photoDir; --no-warm skips auto-warming photo caches.
 import { readFileSync, existsSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -16,13 +16,15 @@ import { squareClient, squareErrorMessage } from "./square-client.mjs";
 import { ensureCatalogAttributes, SHIP_LB_KEY, ITEM_LB_KEY } from "./ship-weight-attribute.mjs";
 import { listingJpeg } from "./listing-photo.mjs";
 import { submitIndexNow } from "./indexnow.mjs";
+import { warmPhotos } from "./warm-photos.mjs";
 import { parseDimensions, googleCategoryFor } from "../backend/src/piece-page.mjs";
 
 const args = process.argv.slice(2);
 const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
 const file = args.find((a) => a.endsWith(".json"));
-if (!file) throw new Error("Usage: node scripts/load-items.mjs <batch.json> [--stage staging] [--photos <folder>] [--go]");
+if (!file) throw new Error("Usage: node scripts/load-items.mjs <batch.json> [--stage staging] [--photos <folder>] [--no-warm] [--go]");
 const GO = args.includes("--go");
+const NO_WARM = args.includes("--no-warm");
 const stage = currentStage();
 const batch = JSON.parse(readFileSync(file, "utf8"));
 const photoDir = opt("--photos") ?? batch.photoDir;
@@ -52,6 +54,8 @@ console.log(
   `${GO ? "Loading" : "Dry run (add --go to load)"}: ${batch.items.length} items into Square ${stage.squareEnv} for stage "${stage.name}", location ${stage.squareLocationId}`,
 );
 const square = await squareClient(stage);
+const createdIds = [];
+const createdUrls = [];
 
 try {
   const existing = new Set();
@@ -77,7 +81,6 @@ try {
     categories.set(name, catalogObject.id);
   }
 
-  const createdIds = [];
   for (const it of batch.items) {
     if (existing.has(it.name)) {
       console.log(`skip   ${it.name} (already in the catalog)`);
@@ -127,7 +130,7 @@ try {
     // Photos in the order listed; the first is the main one.
     for (const [i, photo] of it.photos.entries()) {
       const jpeg = await listingJpeg(path.join(photoDir, photo), batch.crops?.[photo], batch.fill);
-      await square.catalog.images.create({
+      const { image } = await square.catalog.images.create({
         request: {
           idempotencyKey: randomUUID(),
           objectId: item.id,
@@ -136,6 +139,7 @@ try {
         },
         imageFile: new Blob([jpeg], { type: "image/jpeg" }),
       });
+      if (image?.imageData?.url) createdUrls.push(image.imageData.url);
     }
     await square.inventory.batchCreateChanges({
       idempotencyKey: randomUUID(),
@@ -155,16 +159,30 @@ try {
     createdIds.push(item.id);
     console.log(`       done: ${item.id}`);
   }
-
-  if (GO && stage.indexable && createdIds.length) {
-    const urls = [`${stage.siteUrl}/`, `${stage.siteUrl}/shop.html`, ...createdIds.map((id) => `${stage.siteUrl}/p/${id}`)];
-    const ix = await submitIndexNow(stage.siteUrl, urls);
-    console.log(`IndexNow: ${ix.sent ? `notified (${ix.sent} URLs, HTTP ${ix.status})` : `skipped (${ix.error ?? "no URLs"})`}`);
-  }
 } catch (err) {
   console.error(squareErrorMessage(err));
   process.exitCode = 1;
 }
-// The first visitors would otherwise all wait on the resizer at once (see scripts/warm-photos.mjs).
 const warmCmd = `npm run warm-photos${stage.name === "prod" ? "" : ` -- --stage ${stage.name}`}`;
-if (GO && !process.exitCode) console.log(`In a minute, once the shop shows the new photos, run: ${warmCmd}`);
+if (GO && !process.exitCode && createdIds.length) {
+  if (NO_WARM) {
+    console.log(`In a minute, once the shop shows the new photos, run: ${warmCmd}`);
+  } else {
+    try {
+      const tally = await warmPhotos(stage, { waitForIds: createdIds, waitForUrls: createdUrls });
+      if (tally.failed.length || tally.timedOut) {
+        console.log(`Some photos failed to warm; re-run: ${warmCmd}`);
+        process.exitCode = 1;
+      }
+    } catch (err) {
+      console.error(err?.message ?? err);
+      console.log(`Some photos failed to warm; re-run: ${warmCmd}`);
+      process.exitCode = 1;
+    }
+  }
+  if (stage.indexable) {
+    const urls = [`${stage.siteUrl}/`, `${stage.siteUrl}/shop.html`, ...createdIds.map((id) => `${stage.siteUrl}/p/${id}`)];
+    const ix = await submitIndexNow(stage.siteUrl, urls);
+    console.log(`IndexNow: ${ix.sent ? `notified (${ix.sent} URLs, HTTP ${ix.status})` : `skipped (${ix.error ?? "no URLs"})`}`);
+  }
+}

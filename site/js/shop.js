@@ -479,12 +479,20 @@ function requestQuote() {
   // Short debounce so clicking + several times sends one request.
   quoteTimer = setTimeout(async () => {
     const seq = ++quoteSeq;
+    const payload = {
+      lines: getCart().map((l) => ({ variationId: l.variationId, quantity: l.quantity })),
+      fulfillment: form.fulfillment.value,
+      destination: shipDestination() ?? undefined,
+    };
     try {
-      const res = await postJson("/api/quote", {
-        lines: getCart().map((l) => ({ variationId: l.variationId, quantity: l.quantity })),
-        fulfillment: form.fulfillment.value,
-        destination: shipDestination() ?? undefined,
-      });
+      let res;
+      for (let attempt = 1; ; attempt++) {
+        res = await postJson("/api/quote", payload);
+        if (seq !== quoteSeq) return; // a newer cart change is already being looked up
+        if (res.status !== 429 || attempt >= 3) break;
+        await new Promise((ok) => setTimeout(ok, 250 * attempt + Math.random() * 250));
+        if (seq !== quoteSeq) return;
+      }
       const out = await res.json().catch(() => ({}));
       if (seq !== quoteSeq) return; // a newer cart change is already being looked up
       if (res.status === 409 && out.sold) {

@@ -201,6 +201,23 @@ Resources:
           HeadersConfig: { HeaderBehavior: none }
           CookiesConfig: { CookieBehavior: none }
           QueryStringsConfig: { QueryStringBehavior: none }
+  # Catalog JSON (/api/catalog) follows the origin's 15s cache-control so traffic spikes hit the edge
+  # instead of the Api Lambda; completed checkouts invalidate /api/catalog immediately.
+  CatalogCachePolicy:
+    Type: AWS::CloudFront::CachePolicy
+    Condition: HasApi
+    Properties:
+      CachePolicyConfig:
+        Name: !Sub updraft-catalog${NameSuffix}
+        MinTTL: 0
+        DefaultTTL: 15
+        MaxTTL: 15
+        ParametersInCacheKeyAndForwardedToOrigin:
+          EnableAcceptEncodingGzip: true
+          EnableAcceptEncodingBrotli: true
+          HeadersConfig: { HeaderBehavior: none }
+          CookiesConfig: { CookieBehavior: none }
+          QueryStringsConfig: { QueryStringBehavior: none }
 
   SecurityHeaders:
     Type: AWS::CloudFront::ResponseHeadersPolicy
@@ -334,7 +351,7 @@ Resources:
             - - EventType: viewer-request
                 FunctionARN: !GetAtt CanonicalRedirects.FunctionARN
             - !Ref AWS::NoValue
-        # Order matters: CloudFront uses the first matching pattern, so /api/checkout and /api/img come before /api/*.
+        # Order matters: CloudFront uses the first matching pattern, so /api/checkout, /api/img and /api/catalog come before /api/*.
         CacheBehaviors:
           - !If
             - HasCheckout
@@ -354,6 +371,16 @@ Resources:
               AllowedMethods: [GET, HEAD]
               Compress: false # already compressed image formats
               CachePolicyId: !Ref ImageCachePolicy
+              ResponseHeadersPolicyId: !Ref SecurityHeaders
+            - !Ref AWS::NoValue
+          - !If
+            - HasApi
+            - PathPattern: /api/catalog
+              TargetOriginId: api
+              ViewerProtocolPolicy: https-only
+              AllowedMethods: [GET, HEAD]
+              Compress: true
+              CachePolicyId: !Ref CatalogCachePolicy
               ResponseHeadersPolicyId: !Ref SecurityHeaders
             - !Ref AWS::NoValue
           - !If

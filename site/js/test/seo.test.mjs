@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { INDEXNOW_KEY, submitIndexNow } from "../../../scripts/indexnow.mjs";
+import { warmPhotos } from "../../../scripts/warm-photos.mjs";
 
 const SITE = path.resolve(import.meta.dirname, "..", "..");
 const PAGES = [
@@ -92,4 +93,76 @@ test("submitIndexNow sends deduplicated same-host URLs and never throws on netwo
   });
   assert.equal(failed.sent, 0);
   assert.equal(failed.error, "offline");
+});
+
+test("warmPhotos polls catalog until newly uploaded items/photos appear and warms all variants", async () => {
+  let reads = 0;
+  const warmed = [];
+  const tally = await warmPhotos(
+    { siteUrl: "https://example.test" },
+    {
+      waitForIds: ["ITEM_NEW"],
+      waitForUrls: ["https://cdn.example/p1.jpeg"],
+      pollMs: 1,
+      maxWaitMs: 200,
+      retryBusyBaseMs: 1,
+      fetchImpl: async (url) => {
+        if (url === "https://example.test/api/catalog") {
+          reads++;
+          const items = reads === 1 ? [] : [{ id: "ITEM_NEW", images: ["https://cdn.example/p1.jpeg"] }];
+          return Response.json({ items });
+        }
+        warmed.push(url);
+        const hit = url.includes("f=jpeg");
+        return new Response("ok", { status: 200, headers: hit ? { "x-cache": "Hit from cloudfront" } : {} });
+      },
+    },
+  );
+  assert.equal(reads, 2);
+  assert.equal(warmed.length, 7);
+  assert.deepEqual(tally, { hit: 1, made: 6, failed: [], timedOut: false });
+});
+
+test("warmPhotos retries network errors without aborting other variants", async () => {
+  let brokenAttempts = 0;
+  const tally = await warmPhotos(
+    { siteUrl: "https://example.test" },
+    {
+      pollMs: 1,
+      maxWaitMs: 50,
+      retryBusyBaseMs: 1,
+      fetchImpl: async (url) => {
+        if (url === "https://example.test/api/catalog") {
+          return Response.json({ items: [{ id: "I1", images: ["https://cdn.example/p1.jpeg"] }] });
+        }
+        if (url.includes("f=jpeg")) {
+          brokenAttempts++;
+          throw new Error("socket reset");
+        }
+        return new Response("ok", { status: 200 });
+      },
+    },
+  );
+  assert.equal(brokenAttempts, 5);
+  assert.equal(tally.made, 6);
+  assert.equal(tally.failed.length, 1);
+  assert.match(tally.failed[0], /^socket reset .*f=jpeg$/);
+  assert.equal(tally.timedOut, false);
+});
+
+test("warmPhotos sets timedOut when catalog propagation misses the deadline", async () => {
+  const tally = await warmPhotos(
+    { siteUrl: "https://example.test" },
+    {
+      waitForIds: ["ITEM_MISSING"],
+      pollMs: 1,
+      maxWaitMs: 5,
+      retryBusyBaseMs: 1,
+      fetchImpl: async (url) => {
+        if (url === "https://example.test/api/catalog") return Response.json({ items: [] });
+        throw new Error(`unexpected fetch ${url}`);
+      },
+    },
+  );
+  assert.deepEqual(tally, { hit: 0, made: 0, failed: [], timedOut: true });
 });
