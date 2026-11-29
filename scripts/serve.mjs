@@ -41,6 +41,7 @@ const REDIRECT_PATHS = new Map([
   ["/kilns", "/kilns.html"],
   ["/terms", "/terms.html"],
   ["/shop", "/shop.html"],
+  ["/gifts", "/gifts.html"],
   ["/care", "/care.html"],
   ["/policies", "/policies.html"],
 ]);

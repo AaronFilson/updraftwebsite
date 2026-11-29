@@ -42,6 +42,7 @@ export async function loadCatalog() {
   for await (const obj of pager) objects.push(obj);
 
   const images = new Map(objects.filter((o) => o.type === "IMAGE").map((o) => [o.id, o.imageData?.url]));
+  const imageCaptions = new Map(objects.filter((o) => o.type === "IMAGE").map((o) => [o.id, o.imageData?.caption?.trim() || ""]));
   const categories = new Map(objects.filter((o) => o.type === "CATEGORY").map((o) => [o.id, o.categoryData?.name]));
   // Square has moved items from one category to a list; the reporting category (else the first) is the shop's "type".
   const categoryOf = (d) => categories.get(d.reportingCategory?.id ?? d.categories?.[0]?.id ?? d.categoryId) ?? null;
@@ -52,12 +53,14 @@ export async function loadCatalog() {
     .map((o) => {
       const shipLb = numberAttr(o, SHIP_LB_KEY);
       const itemLb = numberAttr(o, ITEM_LB_KEY);
+      const captions = (o.itemData.imageIds ?? []).map((id) => imageCaptions.get(id) ?? "");
       return {
         id: o.id,
         name: o.itemData.name,
         description: o.itemData.descriptionPlaintext ?? o.itemData.description ?? "",
         image: images.get(o.itemData.imageIds?.[0]) ?? null,
         images: (o.itemData.imageIds ?? []).map((id) => images.get(id)).filter(Boolean), // in the order set in Square
+        ...(captions.some(Boolean) ? { imageCaptions: captions } : {}),
         category: categoryOf(o.itemData),
         ...(shipLb ? { shipLb } : {}),
         ...(itemLb ? { itemLb } : {}),

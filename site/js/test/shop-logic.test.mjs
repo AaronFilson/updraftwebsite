@@ -67,6 +67,18 @@ test("availableNow keeps pieces with anything left to buy, in order, up to n", a
     availableNow(items, 3).map((i) => i.id),
     ["one", "open", "old"],
   );
+  // When two or more categories have open pieces, availableNow selects round-robin across categories.
+  const multi = [
+    { ...piece("b1", [100, 1]), category: "Bowls" },
+    { ...piece("b2", [100, 1]), category: "Bowls" },
+    { ...piece("b3", [100, 1]), category: "Bowls" },
+    { ...piece("v1", [100, 1]), category: "Vases" },
+    { ...piece("p1", [100, 1]), category: "Plates" },
+  ];
+  assert.deepEqual(
+    availableNow(multi, 4).map((i) => i.id),
+    ["b1", "v1", "p1", "b2"],
+  );
   assert.deepEqual(fromPrice(piece("m", [3000, null], [5500, 3], [2000, 0])), { price: 3000, varies: true });
   assert.deepEqual(fromPrice(piece("s", [6500, 1])), { price: 6500, varies: false });
 });

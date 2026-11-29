@@ -13,6 +13,7 @@ const expectedTypes = [
   ["/terms.html", "DefinedTermSet", ["Home", "Ceramic terms"]],
   ["/care.html", "WebPage", ["Home", "Shop", "Care & use"]],
   ["/policies.html", "WebPage", ["Home", "Shop", "Shipping, pickup & returns"]],
+  ["/gifts.html", "WebPage", ["Home", "Shop", "Pottery gifts"]],
 ];
 
 for (const [path, type, crumbs] of expectedTypes) {
@@ -41,6 +42,7 @@ test("canonical 301 redirects resolve /index.html and extensionless page URLs", 
     ["/shop?type=Bowls", "/shop.html?type=Bowls"],
     ["/about/", "/about.html"],
     ["/past-work", "/past-work.html"],
+    ["/gifts", "/gifts.html"],
   ]) {
     const res = await request.get(from, { maxRedirects: 0 });
     expect([from, res.status(), res.headers()["location"]]).toEqual([from, 301, to]);
@@ -88,6 +90,11 @@ test("sitemap-pages.xml includes lastmod and high-res gallery images, and IndexN
   expect(locs.some((p) => /^\/img\/archive\/01-green-footed-bowl-1600-[0-9a-f]{8}\.webp$/.test(p))).toBe(true);
   const img = await request.get(locs[0]);
   expect(img.status()).toBe(200);
+
+  const indexRes = await request.get("/sitemap.xml");
+  expect(indexRes.status()).toBe(200);
+  const indexXml = await indexRes.text();
+  expect(indexXml).toMatch(/<loc>https:\/\/[^<]+\/sitemap-pages\.xml<\/loc><lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
 });
 
 test("the Atom feed (/p/feed.xml) lists available pieces and skips sold ones", async ({ request }) => {
@@ -100,18 +107,20 @@ test("the Atom feed (/p/feed.xml) lists available pieces and skips sold ones", a
   expect(xml).not.toContain("Tenmoku jar"); // sold
 });
 
-test("the Merchant Center feed (/p/merchant.xml) exposes Google Shopping fields and stock states", async ({ request }) => {
+test("the Merchant Center feed (/p/merchant.xml) exposes Google Shopping fields and omits sold items", async ({ request }) => {
   const res = await request.get("/p/merchant.xml");
   expect(res.status()).toBe(200);
   const xml = await res.text();
   expect(xml).toContain('xmlns:g="http://base.google.com/ns/1.0"');
   expect(xml).toContain("<g:id>fixture-bowl</g:id>");
   expect(xml).toContain("<g:identifier_exists>no</g:identifier_exists>");
+  expect(xml).not.toContain("<g:brand>");
+  expect(xml).toContain("<g:color>Celadon green</g:color>");
   expect(xml).toContain("<g:product_length>5.5 in</g:product_length>");
   expect(xml).toContain("<g:product_weight>1.75 lb</g:product_weight>");
   expect(xml).toContain("<g:shipping_weight>14 lb</g:shipping_weight>");
   expect(xml).toContain("<g:availability>in_stock</g:availability>");
-  expect(xml).toContain("<g:availability>out_of_stock</g:availability>"); // fixture-jar
+  expect(xml).not.toContain("fixture-jar"); // permanently sold OOAK item omitted
 });
 
 test.describe("without JavaScript", () => {

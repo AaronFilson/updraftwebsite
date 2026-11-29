@@ -56,7 +56,7 @@ document.addEventListener("click", (e) => {
   const a = /** @type {HTMLAnchorElement | null} */ (/** @type {Element} */ (e.target).closest("a.zoom"));
   if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
   e.preventDefault();
-  group = [...(a.closest(".gallery") ?? document).querySelectorAll("a.zoom")];
+  group = [...(a.closest(".gallery, .piece-gallery") ?? document).querySelectorAll("a.zoom")];
   $(".lb-prev").hidden = $(".lb-next").hidden = group.length < 2;
   show(group.indexOf(a));
   dialog.showModal();

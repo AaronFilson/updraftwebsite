@@ -26,15 +26,49 @@ export function reconcile(lines, stockById) {
   return { lines: kept, gone };
 }
 
-/** @typedef {{ id: string, name: string, image?: string | null, variations: { id: string, price: number, stock?: number | null }[] }} Item */
+/** @typedef {{ id: string, name: string, description?: string, category?: string | null, image?: string | null, variations: { id: string, price: number, stock?: number | null }[] }} Item */
 
 /**
- * Pieces that can still be bought (any option not sold out; no stock count = no limit), in catalog
- * order, at most n. For the home page's "Available now".
+ * Pieces that can still be bought (any option not sold out; no stock count = no limit), up to n.
+ * When at least two categories have available pieces, picks round-robin across categories so the
+ * home page strip shows variety; otherwise preserves catalog order.
  * @param {Item[]} items
  * @param {number} n
  */
-export const availableNow = (items, n) => items.filter((i) => i.variations.some((v) => (v.stock ?? null) !== 0)).slice(0, n);
+export function availableNow(items, n) {
+  const open = items.filter((i) => i.variations.some((v) => (v.stock ?? null) !== 0));
+  /** @type {Map<string, Item[]>} */
+  const byCat = new Map();
+  /** @type {Item[]} */
+  const uncategorized = [];
+  for (const item of open) {
+    const cat = /** @type {any} */ (item).category?.trim();
+    if (!cat) {
+      uncategorized.push(item);
+      continue;
+    }
+    if (!byCat.has(cat)) byCat.set(cat, []);
+    byCat.get(cat).push(item);
+  }
+  if (byCat.size < 2) return open.slice(0, n);
+  const buckets = [...byCat.values()];
+  const out = [];
+  for (let round = 0; out.length < n; round++) {
+    let added = false;
+    for (const bucket of buckets) {
+      if (round < bucket.length && out.length < n) {
+        out.push(bucket[round]);
+        added = true;
+      }
+    }
+    if (!added) break;
+  }
+  for (const item of uncategorized) {
+    if (out.length >= n) break;
+    out.push(item);
+  }
+  return out;
+}
 
 /** The lowest price among a piece's options that aren't sold out, and whether others cost more. @param {Item} item */
 export function fromPrice(item) {

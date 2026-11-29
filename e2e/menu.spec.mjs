@@ -9,6 +9,7 @@ const everyPage = [
   "/kilns.html",
   "/terms.html",
   "/shop.html",
+  "/gifts.html",
   "/care.html",
   "/policies.html",
   "/shop.html#cart",

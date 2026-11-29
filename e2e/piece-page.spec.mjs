@@ -20,7 +20,7 @@ const ld = async (page) => JSON.parse(await page.locator('script[type="applicati
 
 test("a piece's page has its name, price, product data and its own address", async ({ page }) => {
   await page.goto("/p/fixture-bowl");
-  await expect(page).toHaveTitle("Celadon footed bowl | Updraft Pottery Studio");
+  await expect(page).toHaveTitle("Celadon footed bowl – Porcelain | Updraft Pottery Studio");
   await expect(page.locator("h1")).toHaveText("Celadon footed bowl");
   await expect(page.locator(".piece-spec")).toHaveText("Cone 10 porcelain · celadon · 5½″ wide × 3″ tall");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/p\/fixture-bowl$/);
@@ -68,7 +68,9 @@ test("Add to cart on a piece's page fills the shop's cart", async ({ page }) => 
 test("a sold piece's page stays up, marked sold, with no way to buy", async ({ page }) => {
   await page.goto("/p/fixture-jar");
   await expect(page.locator("h1")).toHaveText("Tenmoku jar");
+  await expect(page.locator(".piece-gallery .sold-badge")).toHaveText("Sold");
   await expect(page.locator(".piece-buy .price")).toHaveText("Sold");
+  await expect(page.locator('.piece-buy a[href="#signup"]')).toBeVisible();
   await expect(page.locator(".piece-buy button")).toHaveCount(0);
   expect((await ld(page))["@graph"][0].offers[0].availability).toBe("https://schema.org/SoldOut");
 });
@@ -124,4 +126,10 @@ test("a photo the resizer is too busy for is asked for again, and loads resized"
     })
     .toBe(true);
   expect(originals).toEqual([]);
+
+  await page.locator(".piece-gallery a.zoom").first().click();
+  await expect(page.locator("dialog.lightbox")).toBeVisible();
+  await expect(page.locator("dialog.lightbox .lb-count")).toHaveText("1 of 2");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog.lightbox")).toBeHidden();
 });

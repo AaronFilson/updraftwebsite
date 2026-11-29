@@ -247,6 +247,7 @@ Resources:
           "/kilns": "/kilns.html",
           "/terms": "/terms.html",
           "/shop": "/shop.html",
+          "/gifts": "/gifts.html",
           "/care": "/care.html",
           "/policies": "/policies.html",
         };

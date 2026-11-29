@@ -5,7 +5,17 @@ import path from "node:path";
 import { INDEXNOW_KEY, submitIndexNow } from "../../../scripts/indexnow.mjs";
 
 const SITE = path.resolve(import.meta.dirname, "..", "..");
-const PAGES = ["index.html", "shop.html", "past-work.html", "about.html", "kilns.html", "terms.html", "care.html", "policies.html"];
+const PAGES = [
+  "index.html",
+  "shop.html",
+  "past-work.html",
+  "about.html",
+  "kilns.html",
+  "terms.html",
+  "care.html",
+  "policies.html",
+  "gifts.html",
+];
 
 test("every indexable page has one h1, a title <= 60 chars, and a 70-160 char description", async () => {
   for (const name of PAGES) {
