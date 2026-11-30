@@ -34,17 +34,19 @@ export async function handler(event) {
   const method = event.requestContext?.http?.method ?? event.httpMethod;
   const path = event.rawPath ?? event.path;
   const route = path?.startsWith("/api/") ? path.slice(5) : "";
+  const isRead = method === "GET" || method === "HEAD";
+  const readReply = (res) => (method === "HEAD" ? { ...res, body: "" } : res);
   try {
     if (method === "OPTIONS") return respond(204, "");
     if (route && !routes.has(route)) return respond(404, { errors: ["Not found"] });
-    if (method === "GET" && path === "/api/catalog")
-      return respond(200, { items: await loadCatalog() }, { "cache-control": "public, max-age=15" });
+    if (isRead && path === "/api/catalog")
+      return readReply(respond(200, { items: await loadCatalog() }, { "cache-control": "public, max-age=15" }));
     // Square ids are plain letters and digits: the path is passed on as sent (piece() checks it), never
     // decoded, since a malformed escape like /p/%E0 would throw and be answered as an unhandled error.
-    if (method === "GET" && routes.has("piece") && path === "/p/sitemap.xml") return await sitemap();
-    if (method === "GET" && routes.has("piece") && path === "/p/feed.xml") return await feed();
-    if (method === "GET" && routes.has("piece") && path === "/p/merchant.xml") return await merchantFeed();
-    if (method === "GET" && routes.has("piece") && path?.startsWith("/p/")) return await piece(path.slice(3));
+    if (isRead && routes.has("piece") && path === "/p/sitemap.xml") return readReply(await sitemap());
+    if (isRead && routes.has("piece") && path === "/p/feed.xml") return readReply(await feed());
+    if (isRead && routes.has("piece") && path === "/p/merchant.xml") return readReply(await merchantFeed());
+    if (isRead && routes.has("piece") && path?.startsWith("/p/")) return readReply(await piece(path.slice(3)));
     if (method === "POST" && posts[path]) {
       const body = readBody(event);
       if (!body) return respond(400, { errors: ["Bad request."] });

@@ -458,3 +458,20 @@ test("the pieces' sitemap and Atom feed list pieces with dates and photos", asyn
   })();
   assert.ok(!soldMerchant.body.includes("<g:id>I1</g:id>"), "permanently sold one-of-a-kind piece omitted from merchant.xml");
 });
+
+test("HEAD requests on read routes mirror GET status and headers with an empty body", async () => {
+  _setSquare(fakeCatalog());
+  const head = (rawPath) => handler({ requestContext: { http: { method: "HEAD" } }, rawPath });
+  for (const path of ["/api/catalog", "/p/sitemap.xml", "/p/feed.xml", "/p/merchant.xml", "/p/I1"]) {
+    const g = await get(path);
+    const h = await head(path);
+    assert.equal(h.statusCode, 200, path);
+    assert.equal(h.headers["content-type"], g.headers["content-type"], path);
+    assert.equal(h.headers["cache-control"], g.headers["cache-control"], path);
+    assert.equal(h.body, "", path);
+  }
+  const gone = await head("/p/NOPE");
+  assert.equal(gone.statusCode, 410);
+  assert.equal(gone.body, "");
+  assert.equal((await head("/api/checkout")).statusCode, 404);
+});
