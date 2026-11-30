@@ -68,6 +68,7 @@ const mb = (bytes) => (bytes / 1048576).toFixed(1) + " MB";
 const hash = (buf) => createHash("sha256").update(buf).digest("hex").slice(0, 8);
 const readData = async (file) => JSON.parse(await readFile(path.join(SRC, "data", file), "utf8"));
 const SAME_AS = ["https://www.instagram.com/aaronmakespottery/", "https://www.facebook.com/AaronFilsonCeramics/"];
+const PERSON_SAME_AS = [...SAME_AS, "https://github.com/AaronFilson", "https://glazecalcapp.com/about"];
 
 // Turns a gallery photo's title into a readable URL slug without cutting mid-word, so Google Images
 // sees e.g. /img/archive/01-green-footed-bowl-800-HASH.webp instead of /img/archive/01-800-HASH.webp.
@@ -498,7 +499,8 @@ function pageSchema(name, html, { ogs, icon512, email, meta, archive, terms, cat
           { "@type": "CollegeOrUniversity", name: "University of Puget Sound" },
           { "@type": "CollegeOrUniversity", name: "Green River College" },
         ],
-        sameAs: SAME_AS,
+        knowsAbout: ["Pottery", "Ceramics", "Glaze chemistry", "Soda-fired ceramics", "Kiln design"],
+        sameAs: PERSON_SAME_AS,
       },
     };
   } else if (name === "past-work.html") {
@@ -607,7 +609,22 @@ function pageSchema(name, html, { ogs, icon512, email, meta, archive, terms, cat
     };
   }
   const crumbs = crumbsSchema(name);
-  return { "@context": "https://schema.org", "@graph": crumbs ? [primary, crumbs] : [primary] };
+  const extra =
+    name === "about.html"
+      ? [
+          {
+            "@type": "WebApplication",
+            "@id": "https://glazecalcapp.com/#app",
+            name: "Glazecalc",
+            url: "https://glazecalcapp.com/",
+            applicationCategory: "DesignApplication",
+            operatingSystem: "Any",
+            isAccessibleForFree: true,
+            author: { "@id": personId },
+          },
+        ]
+      : [];
+  return { "@context": "https://schema.org", "@graph": [...(crumbs ? [primary, crumbs] : [primary]), ...extra] };
 }
 
 // Head tags shared by every page; title and description are read from the page itself.
