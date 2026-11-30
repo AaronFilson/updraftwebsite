@@ -71,7 +71,13 @@
   {
     "id": "glaze",
     "term": "Glaze",
-    "definition": "A layer added to a ceramic piece for durability, looks, or function. The glaze over the clay is often glassy and very strong."
+    "definition": "A layer added to a ceramic piece for durability, looks, or function. The glaze over the clay is often glassy and very strong.",
+    "link": {
+      "before": "If you formulate glazes yourself, inspect unity molecular formulas with ",
+      "text": "Glazecalc",
+      "href": "https://glazecalcapp.com",
+      "after": ", a free glaze chemistry calculator I maintain."
+    }
   },
   {
     "id": "vitrified",

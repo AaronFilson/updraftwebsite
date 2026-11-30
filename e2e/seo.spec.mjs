@@ -131,3 +131,22 @@ test.describe("without JavaScript", () => {
     await expect(page.locator(".shop-lede").first()).toContainText("One-of-a-kind porcelain and stoneware");
   });
 });
+
+test("about, kilns, and terms cross-link the studio pottery tools and entity schema", async ({ page }) => {
+  await page.goto("/about.html");
+  await expect(page.locator('#projects a[href="https://glazecalcapp.com"]')).toHaveCount(1);
+  const schema = JSON.parse(await page.locator('head script[type="application/ld+json"]').first().textContent());
+  const person = schema["@graph"][0].mainEntity;
+  expect(person.sameAs).toContain("https://github.com/AaronFilson");
+  expect(person.sameAs).toContain("https://glazecalcapp.com/about");
+  const app = schema["@graph"].find((n) => n["@type"] === "WebApplication");
+  expect(app).toMatchObject({ name: "Glazecalc", url: "https://glazecalcapp.com/" });
+  expect(app.author["@id"]).toMatch(/\/about\.html#aaron$/);
+
+  await page.goto("/kilns.html");
+  await expect(page.locator('#soda-kiln a[href="https://github.com/AaronFilson/kilndesigner"]')).toHaveCount(1);
+  await expect(page.locator('#soda-kiln a[href="https://github.com/AaronFilson/kilnscrub"]')).toHaveCount(1);
+
+  await page.goto("/terms.html");
+  await expect(page.locator('dd a[href="https://glazecalcapp.com"]')).toHaveCount(1);
+});

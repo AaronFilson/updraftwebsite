@@ -148,3 +148,11 @@ Result on staging, 2026-10-07, 12 buyers at once:
 | Stock shown afterwards | 0 |
 | Square payments completed / authorisations left open | 1 / 0 |
 | Time until the last buyer heard "sold" | 53 s (queued behind one-at-a-time checkout) |
+
+## Related pottery projects
+
+Open-source tools built alongside the studio by Aaron Filson:
+
+- **Glaze & clay chemistry:** [Glazecalc](https://glazecalcapp.com) ([repo](https://github.com/AaronFilson/glazecalc)), modular libraries [`glazecalc-core`](https://github.com/AaronFilson/glazecalc-core) and [`glazecalc-catalog`](https://github.com/AaronFilson/glazecalc-catalog), [`glaze-vault`](https://github.com/AaronFilson/glaze-vault) (encrypted offline recipe vault), and [`detective-ceramic-ingredient-tailor`](https://github.com/AaronFilson/detective-ceramic-ingredient-tailor) (wild clay, rock, and ash oxide/UMF estimator)
+- **Kiln engineering:** [`kilndesigner`](https://github.com/AaronFilson/kilndesigner) (heat loss, burner/element sizing, masonry checks, and CAD/PDF plans) and [`kilnscrub`](https://github.com/AaronFilson/kilnscrub) (exhaust scrubber designer, CAD/BOM exporter, and controller)
+- **Community studio ops:** [`studiomanager`](https://github.com/AaronFilson/studiomanager) (pieces, kiln queues, firing fees, double-entry ledger, and shared glaze book)
