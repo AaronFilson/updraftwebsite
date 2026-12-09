@@ -69,6 +69,17 @@
     }
   },
   {
+    "id": "updraft-kiln",
+    "term": "Updraft and downdraft kilns",
+    "definition": "Two ways fuel-burning kilns route flame through the chamber. In an updraft kiln (the studio's namesake), burners fire near the floor and hot gases rise straight out a top flue; in a downdraft kiln, flame rises to the arch and is drawn back down into a floor flue before entering a chimney, trading extra brickwork and stack height for longer heat residence.",
+    "link": {
+      "before": "See the ",
+      "text": "Tacoma propane updraft kiln",
+      "href": "/kilns.html#kiln-shed",
+      "after": "."
+    }
+  },
+  {
     "id": "glaze",
     "term": "Glaze",
     "definition": "A layer added to a ceramic piece for durability, looks, or function. The glaze over the clay is often glassy and very strong.",

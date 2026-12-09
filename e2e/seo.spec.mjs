@@ -75,10 +75,24 @@ test("terms glossary anchors match DefinedTerm deep-links", async ({ page }) => 
   }
 });
 
-test("sitemap-pages.xml includes lastmod and high-res gallery images, and IndexNow key is served", async ({ request }) => {
+test("sitemap-pages.xml includes lastmod and high-res gallery images, and IndexNow, favicon.ico, and llms.txt are served", async ({
+  request,
+}) => {
   const keyRes = await request.get(`/${INDEXNOW_KEY}.txt`);
   expect(keyRes.status()).toBe(200);
   expect((await keyRes.text()).trim()).toBe(INDEXNOW_KEY);
+
+  const icoRes = await request.get("/favicon.ico");
+  expect(icoRes.status()).toBe(200);
+  expect(icoRes.headers()["content-type"]).toContain("image/x-icon");
+  const icoBuf = await icoRes.body();
+  expect([icoBuf.readUInt16LE(0), icoBuf.readUInt16LE(2), icoBuf.readUInt16LE(4)]).toEqual([0, 1, 3]);
+
+  const llmsRes = await request.get("/llms.txt");
+  expect(llmsRes.status()).toBe(200);
+  const llmsText = await llmsRes.text();
+  expect(llmsText).toContain("# Updraft Pottery Studio");
+  expect(llmsText).toContain("/p/merchant.xml");
 
   const res = await request.get("/sitemap-pages.xml");
   test.skip(res.status() === 404, "built without SITE_URL");
@@ -116,6 +130,9 @@ test("the Merchant Center feed (/p/merchant.xml) exposes Google Shopping fields 
   expect(xml).toContain("<g:identifier_exists>no</g:identifier_exists>");
   expect(xml).not.toContain("<g:brand>");
   expect(xml).toContain("<g:color>Celadon green</g:color>");
+  expect(xml).toContain(
+    "<g:product_highlight>One-of-a-kind handmade porcelain pottery by Aaron Filson in Tacoma, WA</g:product_highlight>",
+  );
   expect(xml).toContain("<g:product_length>5.5 in</g:product_length>");
   expect(xml).toContain("<g:product_weight>1.75 lb</g:product_weight>");
   expect(xml).toContain("<g:shipping_weight>14 lb</g:shipping_weight>");

@@ -36,17 +36,26 @@ if (!recent.length) {
 
 /** @type {[string, RegExp][]} */
 const BOTS = [
-  ["Googlebot", /Googlebot|GoogleOther|Storebot-Google|Google-InspectionTool/i],
-  ["Bingbot", /bingbot|adidxbot/i],
+  ["Googlebot", /Googlebot|GoogleOther|Google-Extended|Storebot-Google|Google-InspectionTool|google-xrawler/i],
+  ["Bingbot", /bingbot|adidxbot|BingPreview/i],
   ["DuckDuckBot", /DuckDuckBot/i],
   ["Pinterestbot", /Pinterestbot/i],
   ["Applebot", /Applebot/i],
-  ["Social Previews", /facebookexternalhit|Facebot|Twitterbot|Slackbot|Discordbot|LinkedInBot/i],
-  ["AI Crawlers", /GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|PerplexityBot|Bytespider/i],
-  ["Other Bots", /bot|crawler|spider|slurp/i],
+  ["Social Previews", /facebookexternalhit|Facebot|Twitterbot|Slackbot|Discordbot|LinkedInBot|WhatsApp/i],
+  [
+    "AI Crawlers",
+    /GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-SearchBot|Claude-User|anthropic-ai|PerplexityBot|Perplexity-User|Amazonbot|meta-externalagent|meta-externalfetcher|ExaSearchBot|Bytespider|CCBot|cohere-ai/i,
+  ],
+  [
+    "Other Bots",
+    /bot|crawler|spider|slurp|HeadlessChrome|Go-http-client|python-requests|^curl\/|Palo Alto Networks|Chrome Privacy Preserving Prefetch/i,
+  ],
 ];
 
+const FEED_PATHS = new Set(["/sitemap.xml", "/sitemap-pages.xml", "/p/sitemap.xml", "/p/feed.xml", "/p/merchant.xml", "/llms.txt"]);
+
 const botHits = new Map();
+const feedHits = new Map();
 const pageHits = new Map();
 const utmHits = new Map();
 let totalRecords = 0;
@@ -78,11 +87,21 @@ try {
       const ua = decodeURIComponent(rec["cs(User-Agent)"] ?? "");
       const status = Number(rec["sc-status"] ?? 0);
 
-      const bot = BOTS.find(([, re]) => re.test(ua))?.[0] ?? null;
+      // Internal Lambda fetches (e.g. Api reading /piece-shell.html via Node undici) are neither bots nor visitors.
+      const isInternal = /^node$|undici/i.test(ua);
+      const bot = isInternal ? null : (BOTS.find(([, re]) => re.test(ua))?.[0] ?? null);
       if (bot) botHits.set(bot, (botHits.get(bot) ?? 0) + 1);
 
-      const isPage = uri === "/" || uri.endsWith(".html") || (uri.startsWith("/p/") && !uri.endsWith(".xml"));
-      if (!bot && isPage && status >= 200 && status < 400) {
+      if (!isInternal && FEED_PATHS.has(uri) && status >= 200 && status < 400) {
+        const key = `${uri} (${bot ?? "Direct"})`;
+        feedHits.set(key, (feedHits.get(key) ?? 0) + 1);
+      }
+
+      const isPage =
+        (uri === "/" || uri.endsWith(".html") || (uri.startsWith("/p/") && !uri.endsWith(".xml"))) &&
+        uri !== "/piece-shell.html" &&
+        uri !== "/error.html";
+      if (!bot && !isInternal && isPage && status >= 200 && status < 400) {
         pageHits.set(uri, (pageHits.get(uri) ?? 0) + 1);
       }
 
@@ -111,5 +130,6 @@ console.log(
   `CloudFront logs (${stage.name}, s3://${bucket}) — last ${days} day(s): ${totalRecords} requests across ${recent.length} file(s)`,
 );
 printTable("Search & Social Bot Crawls", top(botHits));
+printTable("Feed, Sitemap & llms.txt Fetches", top(feedHits));
 printTable("Top Human Page & Piece Views", top(pageHits));
 printTable("Campaign Visits (utm_source)", top(utmHits));
