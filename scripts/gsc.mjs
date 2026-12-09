@@ -202,8 +202,9 @@ if (!skipInspect) {
     const idx = r.indexStatusResult ?? {};
     const rich = (r.richResultsResult?.detectedItems ?? [])
       .map((d) => {
+        const type = d.richResultType || "Profile/Entity";
         const issues = (d.items ?? []).flatMap((i) => i.issues ?? []).map((x) => `${x.severity}:${x.issueMessage}`);
-        return issues.length ? `${d.richResultType}(${issues.join("; ")})` : d.richResultType;
+        return issues.length ? `${type}(${issues.join("; ")})` : type;
       })
       .join(", ");
     const crawled = idx.lastCrawlTime ? idx.lastCrawlTime.slice(0, 16) : "never";

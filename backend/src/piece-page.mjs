@@ -91,11 +91,12 @@ const COLOR_PATTERNS = [
   [/\bsage[- ]green\b/i, "Sage green"],
   [/\bgrey[- ]green\b|\bgray[- ]green\b/i, "Grey-green"],
   [/\bbrown[- ]grey\b|\bbrown[- ]gray\b/i, "Brown-grey"],
-  [/\bpale green\b/i, "Pale green"],
+  [/\bpale green\b|\bpale\s+(?:custom\s+)?tacoma\s+crackle\b/i, "Pale green"],
   [/\brust[- ]red\b/i, "Rust red"],
   [/\btenmoku\b|\btemmoku\b/i, "Dark brown"],
   [/\bshino\b/i, "Warm white"],
-  [/\bcobalt\b/i, "Cobalt blue"],
+  [/\bwhite\s+porcelain\b|\bwhite\s+glaze\b/i, "White"],
+  [/\bcobalt[- ]blue\b|\bcobalt\s+glaze\b/i, "Cobalt blue"],
   [/\bdark brown\b/i, "Dark brown"],
   [/\bwarm brown\b/i, "Warm brown"],
 ];
@@ -104,6 +105,7 @@ const COLOR_PATTERNS = [
 export function colorOf(item) {
   if (typeof item.color === "string" && item.color.trim()) return item.color.trim();
   const text = `${item.name ?? ""} ${item.description ?? ""}`;
+  if (/\bclear\s+glaze\b/i.test(text) && /\bporcelain\b/i.test(text)) return "White";
   for (const [re, label] of COLOR_PATTERNS) if (re.test(text)) return label;
   return null;
 }
@@ -593,6 +595,30 @@ export function piecesFeed(items, site) {
   );
 }
 
+/** Scannable factual bullet points (2–4 items, <= 150 chars each) for Merchant Center & AI shopping feeds. */
+export function productHighlightsFor(item) {
+  const mat = materialOf(item).toLowerCase();
+  const medium = mat === "ceramic" ? "ceramics" : `${mat} pottery`;
+  const ooak = item.variations?.length === 1 && item.variations[0].stock === 1;
+  const highlights = [`${ooak ? "One-of-a-kind handmade" : "Handmade"} ${medium} by Aaron Filson in Tacoma, WA`];
+  const spec = specLine(item.description);
+  if (spec && spec.length <= 150) highlights.push(spec);
+  const desc = String(item.description ?? "");
+  if (!/\bnot\s+food[- ]safe\b|\bdecorative\s+only\b/i.test(desc)) {
+    if (/\bfood,\s*dishwasher,\s*and\s*microwave\s*safe\b/i.test(desc)) {
+      highlights.push("Food safe with lead-free glazes; dishwasher and microwave safe");
+    } else if (/\bfood[- ]safe\b/i.test(desc)) {
+      highlights.push("Food-safe lead-free ceramic glaze");
+    }
+  }
+  highlights.push(
+    shippingRatesFor(item.shipLb)
+      ? "Double-boxed US shipping in 1–2 business days, or local Tacoma studio pickup"
+      : "Local studio pickup in Tacoma, Washington",
+  );
+  return highlights;
+}
+
 /**
  * Google Merchant Center + Pinterest Catalogs RSS 2.0 XML product feed (/p/merchant.xml).
  * Lists every available piece (permanently sold one-of-a-kind items are omitted per Google Merchant
@@ -630,6 +656,7 @@ export function piecesMerchantFeed(items, site) {
         ...(item.category ? [`<g:product_type>${esc(item.category)}</g:product_type>`] : []),
         `<g:material>${esc(materialOf(item))}</g:material>`,
         ...(color ? [`<g:color>${esc(color)}</g:color>`] : []),
+        ...productHighlightsFor(item).map((h) => `<g:product_highlight>${esc(h)}</g:product_highlight>`),
         ...(dims.depth ? [`<g:product_length>${+dims.depth.toFixed(3)} in</g:product_length>`] : []),
         ...(dims.width ? [`<g:product_width>${+dims.width.toFixed(3)} in</g:product_width>`] : []),
         ...(dims.height ? [`<g:product_height>${+dims.height.toFixed(3)} in</g:product_height>`] : []),

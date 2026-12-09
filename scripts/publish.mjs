@@ -80,10 +80,13 @@ sync(
   "--exclude",
   "*.webmanifest",
   "--exclude",
+  "*.ico",
+  "--exclude",
   "*.js",
   "--cache-control",
   SHORT,
 );
+sync("favicon", "--exclude", "*", "--include", "favicon.ico", "--content-type", "image/x-icon", "--cache-control", SHORT);
 sync("manifest", "--exclude", "*", "--include", "*.webmanifest", "--content-type", "application/manifest+json", "--cache-control", SHORT);
 // 3. Remove anything that is no longer part of the build.
 const removed = sync("remove old files", "--delete", "--size-only");

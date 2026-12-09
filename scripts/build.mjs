@@ -286,20 +286,43 @@ async function ogImages() {
   };
 }
 
-// Square PNG icons (Apple touch icon, manifest) from the SVG favicon on an opaque, padded background.
+// Packs 32-bit RGBA PNG buffers into a multi-resolution Windows/web .ico container (16, 32, 48px).
+function encodeIco(frames) {
+  const header = Buffer.alloc(6 + frames.length * 16);
+  header.writeUInt16LE(1, 2); // type 1 = ICO
+  header.writeUInt16LE(frames.length, 4);
+  let offset = header.length;
+  frames.forEach(({ size, png }, i) => {
+    const pos = 6 + i * 16;
+    header.writeUInt8(size >= 256 ? 0 : size, pos);
+    header.writeUInt8(size >= 256 ? 0 : size, pos + 1);
+    header.writeUInt16LE(1, pos + 4); // color planes
+    header.writeUInt16LE(32, pos + 6); // bits per pixel
+    header.writeUInt32LE(png.length, pos + 8);
+    header.writeUInt32LE(offset, pos + 12);
+    offset += png.length;
+  });
+  return Buffer.concat([header, ...frames.map((f) => f.png)]);
+}
+
+// Square PNG icons (Apple touch icon, manifest) and multi-size favicon.ico from the SVG favicon.
 async function icons() {
   const svg = await readFile(path.join(SRC, "favicon.svg"), "utf8");
-  const inner = svg.replace(/^<svg[^>]*>|<\/svg>\s*$/g, "");
+  const inner = svg.replace(/^<svg[^>]*>|<\/svg>\s*$/g, "").replace(/<style[\s\S]*?<\/style>/g, "");
   const padded = Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="${BG.light}"/><g transform="translate(4 4) scale(.75)">${inner}</g></svg>`,
   );
-  const png = (size) =>
-    sharp(padded, { density: (72 * size) / 32 })
+  const icoTile = Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="${BG.light}"/><g transform="translate(3.2 3.2) scale(.8)">${inner}</g></svg>`,
+  );
+  const png = (src, size) =>
+    sharp(src, { density: (72 * size) / 32 })
       .resize(size, size)
       .png()
       .toBuffer();
-  const [apple, i192, i512] = await Promise.all([180, 192, 512].map(async (s) => emit("img", `icon-${s}`, ".png", await png(s))));
-  await writeFile(path.join(OUT, "favicon.svg"), svg);
+  const [apple, i192, i512] = await Promise.all([180, 192, 512].map(async (s) => emit("img", `icon-${s}`, ".png", await png(padded, s))));
+  const icoFrames = await Promise.all([16, 32, 48].map(async (size) => ({ size, png: await png(icoTile, size) })));
+  await Promise.all([writeFile(path.join(OUT, "favicon.svg"), svg), writeFile(path.join(OUT, "favicon.ico"), encodeIco(icoFrames))]);
   await writeFile(
     path.join(OUT, "site.webmanifest"),
     JSON.stringify({
@@ -634,7 +657,8 @@ function headMeta(name, html, shared) {
   const title = html.match(/<title>(.*?)<\/title>/)?.[1] ?? SITE_NAME;
   const desc = html.match(/<meta name="description" content="([^"]*)"/)?.[1];
   const tags = [
-    `<link rel="icon" href="/favicon.svg" type="image/svg+xml">`,
+    `<link rel="icon" href="/favicon.ico" sizes="48x48 32x32 16x16">`,
+    `<link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">`,
     `<link rel="apple-touch-icon" href="${apple}">`,
     `<link rel="manifest" href="/site.webmanifest">`,
     `<meta name="theme-color" content="${BG.light}" media="(prefers-color-scheme: light)">`,
@@ -980,6 +1004,51 @@ const pageImages = {
   "kilns.html": [...kilnShedData, ...sodaKilnData].map((e) => largestWebp(meta[e.image])),
 };
 
+// Concise Markdown overview (/llms.txt) for AI search and shopping agents.
+function llmsTxt(base, hasPolicies) {
+  const lines = [
+    `# ${SITE_NAME}`,
+    "",
+    "> Wheel-thrown porcelain, stoneware, and atmospheric soda-fired pottery made by hand by Aaron Filson in Tacoma, Washington. One-of-a-kind functional tableware, vases, and ceramic art with local Tacoma pickup or double-boxed US shipping.",
+    "",
+    "- **Maker & location:** Aaron Filson — Updraft Pottery Studio, Tacoma, WA (serving Tacoma, Pierce County, Seattle–Tacoma, and shipping across the United States).",
+    "- **Materials & use:** Cone 10 reduction/soda-fired and cone 6 electric-fired porcelain and stoneware. Functional tableware uses lead-free, food-safe glazes and is dishwasher and microwave safe unless a listing notes decorative use only.",
+    "- **Ordering, shipping & pickup:** Every piece in the shop is one of a kind (the exact piece photographed). Orders can be picked up free by appointment in Tacoma, WA, or shipped double-boxed via insured UPS Ground / USPS Ground Advantage across the US in 1–2 business days. Pieces broken in transit are refunded in full; otherwise all sales are final.",
+    "",
+    "## Pages",
+    "",
+    `- [Home](${base}/): Studio overview, currently available pottery, recent work, and newsletter signup.`,
+    `- [Shop](${base}/shop.html): One-of-a-kind porcelain and stoneware pieces currently available for purchase.`,
+    `- [Pottery Gifts](${base}/gifts.html): Guide to handmade ceramic gifts by occasion, price tier, and shipping timeline.`,
+    `- [Past Work Archive](${base}/past-work.html): Portfolio of earlier porcelain, stoneware, shino, celadon, tenmoku, and soda-fired pieces.`,
+    `- [About Aaron Filson](${base}/about.html): Ceramic training (University of Puget Sound, Green River College, Covington soda kiln) and open-source pottery software.`,
+    `- [Kiln Projects](${base}/kilns.html): Building and firing the Tacoma propane updraft kiln and the Covington salt/soda kiln.`,
+    `- [Glossary of Ceramic Terms](${base}/terms.html): Plain-language definitions of cones, reduction, oxidation, updraft vs. downdraft kilns, vitrification, soda firing, celadon, shino, and tenmoku.`,
+    `- [Care & Use](${base}/care.html): Dishwasher, microwave, oven/stovetop thermal-shock, and soda-fired surface care.`,
+    ...(hasPolicies
+      ? [
+          `- [Shipping, Pickup & Returns](${base}/policies.html): Tacoma appointment pickup, US parcel packing, rates, and broken-in-transit refund policy.`,
+        ]
+      : []),
+    "",
+    "## Product Feeds & Sitemaps",
+    "",
+    `- [Merchant Product Feed (RSS 2.0 XML)](${base}/p/merchant.xml): Live in-stock catalog with prices, availability, 3D inch dimensions, weights, materials, colors, and WA/US shipping rates.`,
+    `- [Available Pieces Feed (Atom 1.0)](${base}/p/feed.xml): Live feed of currently available pieces.`,
+    `- [Pieces Sitemap](${base}/p/sitemap.xml): Individual \`/p/<id>\` URLs and high-resolution product photos.`,
+    `- [Sitemap Index](${base}/sitemap.xml): Static pages and dynamic piece sitemaps.`,
+    "",
+    "## Open-Source Ceramic Tools by Aaron Filson",
+    "",
+    "- [Glazecalc](https://glazecalcapp.com): Free web glaze chemistry and unity molecular formula (UMF) calculator.",
+    "- [Kilndesigner](https://github.com/AaronFilson/kilndesigner): Kiln heat-loss, burner/element sizing, and masonry arch calculator.",
+    "- [Kilnscrub](https://github.com/AaronFilson/kilnscrub): Exhaust scrubber designer and controller for wood, gas, soda, and salt kilns.",
+    "- [Glaze Vault](https://github.com/AaronFilson/glaze-vault), [Ceramic Material Assay](https://github.com/AaronFilson/detective-ceramic-ingredient-tailor), and [Studio Manager](https://github.com/AaronFilson/studiomanager).",
+    "",
+  ];
+  return lines.join("\n");
+}
+
 const indexable = Object.keys(sizes).filter((n) => n !== "error.html" && n !== SHELL);
 await writeFile(
   path.join(OUT, "robots.txt"),
@@ -987,7 +1056,12 @@ await writeFile(
     ? `User-agent: *\nAllow: /\nDisallow: /${SHELL}\n${SITE_URL ? `Sitemap: ${SITE_URL}/sitemap.xml\n` : ""}`
     : "User-agent: *\nDisallow: /\n",
 ); // staging stays out of search results
-if (INDEXABLE) await writeFile(path.join(OUT, `${INDEXNOW_KEY}.txt`), `${INDEXNOW_KEY}\n`);
+if (INDEXABLE) {
+  await Promise.all([
+    writeFile(path.join(OUT, `${INDEXNOW_KEY}.txt`), `${INDEXNOW_KEY}\n`),
+    writeFile(path.join(OUT, "llms.txt"), llmsTxt(SITE_URL || "https://updraftpotterystudio.com", Boolean(email))),
+  ]);
+}
 // sitemap.xml names two: this build's pages (with their high-res gallery photos and last-modified dates),
 // and every piece's page, which the API lists from Square (/p/sitemap.xml, backend/src/piece.mjs).
 if (SITE_URL && INDEXABLE) {

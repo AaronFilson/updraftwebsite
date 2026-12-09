@@ -12,6 +12,7 @@ import {
   parseDimensions,
   googleCategoryFor,
   colorOf,
+  productHighlightsFor,
   morePieces,
   GOOGLE_TAXONOMY,
 } from "../src/piece-page.mjs";
@@ -321,7 +322,31 @@ test("piece titles include 'Handmade pottery', clay material, or 'Pottery' when 
   assert.ok(pieceTitle({ name: "Celadon footed bowl", description: "Cone 10 porcelain" }).length <= 60);
 
   assert.equal(colorOf({ name: "Bowl", description: "Sage-green Tacoma crackle" }), "Sage green");
+  assert.equal(
+    colorOf({
+      name: '"T O P" coasters, set of 3',
+      description: "Cone 6 porcelain · Clear glaze · 5½″ across\nRound porcelain coasters in clear glaze, hand-brushed in cobalt and iron.",
+    }),
+    "White",
+    "clear glaze on porcelain is White, not hijacked by cobalt brushwork",
+  );
+  assert.equal(colorOf({ name: "Mug", description: "Cone 6 stoneware · cobalt glaze" }), "Cobalt blue");
   assert.equal(colorOf({ name: "Plain pot", description: "Cone 10 stoneware" }), null);
+
+  assert.deepEqual(
+    productHighlightsFor({
+      name: "Lantern bowl",
+      description: "Cone 6 porcelain · Clear glaze · 7″ × 4″\nFood, dishwasher, and microwave safe.",
+      shipLb: 13,
+      variations: [{ id: "V1", price: 4000, stock: 1 }],
+    }),
+    [
+      "One-of-a-kind handmade porcelain pottery by Aaron Filson in Tacoma, WA",
+      "Cone 6 porcelain · Clear glaze · 7″ × 4″",
+      "Food safe with lead-free glazes; dishwasher and microwave safe",
+      "Double-boxed US shipping in 1–2 business days, or local Tacoma studio pickup",
+    ],
+  );
 
   const mk = (id, category, stock = 1) => ({
     id,
@@ -440,6 +465,11 @@ test("the pieces' sitemap and Atom feed list pieces with dates and photos", asyn
   assert.ok(merchant.body.includes("<g:product_type>Bowls</g:product_type>"));
   assert.ok(merchant.body.includes("<g:material>Porcelain</g:material>"));
   assert.ok(merchant.body.includes("<g:color>Celadon green</g:color>"));
+  assert.ok(
+    merchant.body.includes(
+      "<g:product_highlight>One-of-a-kind handmade porcelain pottery by Aaron Filson in Tacoma, WA</g:product_highlight>",
+    ),
+  );
   assert.ok(merchant.body.includes("<g:product_length>8 in</g:product_length>"));
   assert.ok(merchant.body.includes("<g:product_width>8 in</g:product_width>"));
   assert.ok(merchant.body.includes("<g:product_height>3.5 in</g:product_height>"));
