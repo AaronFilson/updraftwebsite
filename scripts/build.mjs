@@ -308,7 +308,7 @@ function encodeIco(frames) {
 // Square PNG icons (Apple touch icon, manifest) and multi-size favicon.ico from the SVG favicon.
 async function icons() {
   const svg = await readFile(path.join(SRC, "favicon.svg"), "utf8");
-  const inner = svg.replace(/^<svg[^>]*>|<\/svg>\s*$/g, "").replace(/<style[\s\S]*?<\/style>/g, "");
+  const inner = svg.replace(/^<svg[^>]*>|<\/svg>\s*$/g, "");
   const padded = Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="${BG.light}"/><g transform="translate(4 4) scale(.75)">${inner}</g></svg>`,
   );
