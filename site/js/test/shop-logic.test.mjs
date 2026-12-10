@@ -115,4 +115,16 @@ test("spec line, the rest of the description, type filters and product data", as
     { "@type": "ListItem", position: 1, url: "https://example.com/p/a", name: "a" },
     { "@type": "ListItem", position: 2, url: "https://example.com/p/s", name: "s" },
   ]);
+
+  const { photoAlt } = await import("../shop-logic.js");
+  assert.equal(photoAlt({ name: "Mug", description: "" }, 0, { card: true }), "Mug");
+  assert.equal(photoAlt({ name: "Mug", description: "" }, 0), "Mug, photo 1");
+  assert.equal(
+    photoAlt({ name: "Lantern bowl", description: "Cone 6 porcelain · 9″ × 4″\nThrown in Tacoma.", imageCaptions: ["Lantern bowl"] }, 0),
+    "Lantern bowl — Cone 6 porcelain · 9″ × 4″",
+  );
+  assert.equal(
+    photoAlt({ name: "Lantern bowl", description: "Cone 6 porcelain", imageCaptions: ["", "Foot ring detail"] }, 1),
+    "Lantern bowl — Foot ring detail",
+  );
 });

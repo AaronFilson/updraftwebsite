@@ -18,6 +18,8 @@ function retry(/** @type {HTMLImageElement} */ img) {
   if (!url) return;
   delete img.dataset.original;
   const widths = [...img.srcset.matchAll(/ (\d+)w/g)].map((m) => Number(m[1]));
+  const nopin = img.dataset.pinNopin === "true";
+  const pinUrl = img.dataset.pinUrl ?? "";
   const again = () =>
     img.closest("picture")?.replaceWith(
       picture(url, {
@@ -25,6 +27,8 @@ function retry(/** @type {HTMLImageElement} */ img) {
         widths: widths.length ? widths : [800],
         alt: img.alt,
         eager: img.loading !== "lazy",
+        pinUrl,
+        nopin,
       }),
     );
   setTimeout(again, RETRY_MS[0] * (0.75 + Math.random() / 2));

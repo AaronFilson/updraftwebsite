@@ -53,7 +53,13 @@ export async function loadCatalog() {
     .map((o) => {
       const shipLb = numberAttr(o, SHIP_LB_KEY);
       const itemLb = numberAttr(o, ITEM_LB_KEY);
-      const captions = (o.itemData.imageIds ?? []).map((id) => imageCaptions.get(id) ?? "");
+      const itemName = String(o.itemData.name ?? "")
+        .trim()
+        .toLowerCase();
+      const captions = (o.itemData.imageIds ?? []).map((id) => {
+        const c = imageCaptions.get(id) ?? "";
+        return c.toLowerCase() === itemName ? "" : c;
+      });
       return {
         id: o.id,
         name: o.itemData.name,

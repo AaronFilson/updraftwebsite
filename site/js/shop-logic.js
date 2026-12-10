@@ -26,7 +26,7 @@ export function reconcile(lines, stockById) {
   return { lines: kept, gone };
 }
 
-/** @typedef {{ id: string, name: string, description?: string, category?: string | null, image?: string | null, variations: { id: string, price: number, stock?: number | null }[] }} Item */
+/** @typedef {{ id: string, name: string, description?: string, category?: string | null, image?: string | null, images?: string[], imageCaptions?: string[], variations: { id: string, price: number, stock?: number | null }[] }} Item */
 
 /**
  * Pieces that can still be bought (any option not sold out; no stock count = no limit), up to n.
@@ -82,6 +82,26 @@ export const specLine = (/** @type {string} */ description = "") =>
     .split(/\r?\n/)
     .find((l) => l.trim())
     ?.trim() ?? "";
+
+/**
+ * Descriptive alt text for a piece photo: custom caption (unless duplicating item.name),
+ * else "<Name> — <Spec line>" on photo 1, else "<Name>, photo N" (or "<Name>" when card=true and no spec).
+ * @param {{ name?: string, description?: string, imageCaptions?: string[] }} item
+ * @param {number} [i]
+ * @param {{ card?: boolean }} [opts]
+ */
+export function photoAlt(item, i = 0, { card = false } = {}) {
+  const name = String(item.name ?? "").trim();
+  const caption = String(item.imageCaptions?.[i] ?? "").trim();
+  if (caption && caption.toLowerCase() !== name.toLowerCase()) {
+    const startsWithName =
+      Boolean(name) && caption.toLowerCase().startsWith(name.toLowerCase()) && /^[\s,—–\-:·.(]/.test(caption.slice(name.length));
+    return !name || startsWithName ? caption : `${name} — ${caption}`;
+  }
+  const spec = specLine(item.description);
+  if (i === 0 && spec) return `${name} — ${spec}`;
+  return card && i === 0 ? name : `${name}, photo ${i + 1}`;
+}
 
 /** The description after the spec line, as paragraphs. */
 export function descriptionRest(/** @type {string} */ description = "") {

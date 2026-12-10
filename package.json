@@ -18,7 +18,8 @@
     "put-token": "node scripts/put-token.mjs",
     "load-test": "node scripts/load-test-checkout.mjs",
     "seo-logs": "node scripts/seo-logs.mjs",
-    "gsc": "node scripts/gsc.mjs"
+    "gsc": "node scripts/gsc.mjs",
+    "pinterest-csv": "node scripts/pinterest-csv.mjs"
   },
   "devDependencies": {
     "@aws-sdk/client-ssm": "^3.1185.0",

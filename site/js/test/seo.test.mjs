@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { INDEXNOW_KEY, submitIndexNow } from "../../../scripts/indexnow.mjs";
 import { warmPhotos } from "../../../scripts/warm-photos.mjs";
+import { summarizeLogLines } from "../../../scripts/seo-logs.mjs";
+import { buildPinterestCsv, pinterestBoardFor } from "../../../scripts/pinterest-csv.mjs";
 
 const SITE = path.resolve(import.meta.dirname, "..", "..");
 const PAGES = [
@@ -165,4 +167,83 @@ test("warmPhotos sets timedOut when catalog propagation misses the deadline", as
     },
   );
   assert.deepEqual(tally, { hit: 0, made: 0, failed: [], timedOut: true });
+});
+
+test("summarizeLogLines tallies referrers, utm_content tags, AI crawlers, and shop funnel events", () => {
+  const lines = [
+    JSON.stringify({
+      timestamp: "2000000000",
+      "cs-method": "GET",
+      "cs-uri-stem": "/past-work.html",
+      "cs-uri-query": "utm_source=pinterest&utm_medium=pin&utm_content=slab-platter",
+      "cs(User-Agent)": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
+      "cs(Referer)": "https://www.pinterest.com/pin/123/",
+      "sc-status": "200",
+      "c-ip": "203.0.113.10",
+    }),
+    JSON.stringify({
+      timestamp: "2000000001",
+      "cs-method": "GET",
+      "cs-uri-stem": "/p/pinterest.xml",
+      "cs(User-Agent)": "Pinterestbot/1.0",
+      "sc-status": "200",
+      "c-ip": "203.0.113.11",
+    }),
+    JSON.stringify({
+      timestamp: "2000000002",
+      "cs-method": "GET",
+      "cs-uri-stem": "/llms.txt",
+      "cs(User-Agent)": "OAI-SearchBot/1.0",
+      "sc-status": "200",
+      "c-ip": "203.0.113.12",
+    }),
+    JSON.stringify({
+      timestamp: "2000000003",
+      "cs-method": "POST",
+      "cs-uri-stem": "/api/subscribe",
+      "cs(User-Agent)": "Mozilla/5.0",
+      "sc-status": "200",
+      "c-ip": "203.0.113.10",
+    }),
+  ];
+  const s = summarizeLogLines(lines, { cutoffMs: 1_000_000_000_000, siteDomain: "updraftpotterystudio.com" });
+  assert.equal(s.uniqueHumanIpCount, 1);
+  assert.equal(s.refererHits.get("www.pinterest.com"), 1);
+  assert.equal(s.utmHits.get("pinterest [slab-platter]"), 1);
+  assert.equal(s.feedHits.get("/p/pinterest.xml (Pinterestbot)"), 1);
+  assert.equal(s.aiHits.get("OpenAI (GPTBot / OAI-SearchBot / ChatGPT-User)"), 1);
+  assert.equal(s.funnelHits.get("POST /api/subscribe (200)"), 1);
+});
+
+test("buildPinterestCsv maps catalog items to themed boards with unique utm_content links and skips sold items", () => {
+  assert.equal(pinterestBoardFor({ name: "Nested lantern bowls, set of 3", category: "Sets" }), "Handmade Porcelain & Stoneware Bowls");
+  assert.equal(pinterestBoardFor({ name: "Slim lantern vase", category: "Vases" }), "Handmade Ceramic Vases & Home Decor");
+  assert.equal(pinterestBoardFor({ name: '"T O P" coasters, set of 3', category: "Sets" }), "Handmade Pottery Gifts & Tableware");
+
+  const { csv, rows } = buildPinterestCsv(
+    [
+      {
+        id: "ITEM_BOWL_1",
+        name: "Lantern bowl",
+        category: "Bowls",
+        description: "Cone 6 porcelain · Tacoma crackle 26 glaze · 9½″ × 3¾″\nWheel-thrown in Tacoma.",
+        images: ["https://cdn.example/bowl.jpeg"],
+        updatedAt: "2026-12-09T10:00:00Z",
+        variations: [{ id: "V1", price: 7000, stock: 1 }],
+      },
+      {
+        id: "ITEM_SOLD_2",
+        name: "Sold jar",
+        category: "Vases",
+        images: ["https://cdn.example/jar.jpeg"],
+        variations: [{ id: "V2", price: 9000, stock: 0 }],
+      },
+    ],
+    { siteUrl: "https://updraftpotterystudio.com" },
+  );
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].board, "Handmade Porcelain & Stoneware Bowls");
+  assert.match(rows[0].link, /^https:\/\/updraftpotterystudio\.com\/p\/ITEM_BOWL_1\?utm_source=pinterest&utm_medium=pin&utm_content=/);
+  assert.ok(csv.startsWith("Title,Media URL,Pinterest board,Thumbnail,Description,Link,Publish date,Keywords\n"));
+  assert.ok(!csv.includes("ITEM_SOLD_2"));
 });

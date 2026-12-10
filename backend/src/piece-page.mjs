@@ -118,20 +118,26 @@ function materialOf(item) {
   return "Ceramic";
 }
 
-function photoAlt(item, i) {
-  const caption = item.imageCaptions?.[i];
-  if (caption) return `${item.name} — ${caption}`;
+export function photoAlt(item, i) {
+  const name = String(item.name ?? "").trim();
+  const caption = String(item.imageCaptions?.[i] ?? "").trim();
+  if (caption && caption.toLowerCase() !== name.toLowerCase()) {
+    const startsWithName =
+      Boolean(name) && caption.toLowerCase().startsWith(name.toLowerCase()) && /^[\s,—–\-:·.(]/.test(caption.slice(name.length));
+    return !name || startsWithName ? caption : `${name} — ${caption}`;
+  }
   const spec = specLine(item.description);
-  return i === 0 && spec ? `${item.name} — ${spec}` : `${item.name}, photo ${i + 1}`;
+  return i === 0 && spec ? `${name} — ${spec}` : `${name}, photo ${i + 1}`;
 }
 
-function picture(url, { alt, sizes, widths, eager }) {
+function picture(url, { alt, sizes, widths, eager, pinMedia = "", nopin = false }) {
   const set = (f) => widths.map((w) => `${sized(url, w, f)} ${w}w`).join(", ");
+  const pin = nopin ? ' data-pin-nopin="true"' : pinMedia ? ` data-pin-media="${esc(pinMedia)}"` : "";
   // data-original: Square's full-size photo, which piece-page.js shows if the resized one can't load.
   return (
     `<picture><source type="image/avif" srcset="${esc(set("avif"))}" sizes="${sizes}">` +
     `<img src="${esc(sized(url, widths[0], "webp"))}" srcset="${esc(set("webp"))}" sizes="${sizes}" width="800" height="800"` +
-    ` alt="${esc(alt)}" data-original="${esc(url)}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async"></picture>`
+    ` alt="${esc(alt)}" data-original="${esc(url)}"${pin}${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async"></picture>`
   );
 }
 
@@ -441,14 +447,14 @@ function moreCard(item) {
   return (
     `<a class="card product-link" href="/p/${esc(item.id)}">` +
     (photo
-      ? picture(photo, { alt: photoAlt(item, 0), sizes: "(max-width: 599px) 46vw, 260px", widths: [400, 800], eager: false })
+      ? picture(photo, { alt: photoAlt(item, 0), sizes: "(max-width: 599px) 46vw, 260px", widths: [400, 800], eager: false, nopin: true })
       : '<div class="ph"></div>') +
     `<div class="card-body"><h3>${esc(item.name)}</h3><span class="price">${esc(priceText(item))}</span></div></a>`
   );
 }
 
 /** What goes in <main>: photos, words, price, logistics, the way to buy, and other pieces. */
-function body(item, items, { policies }) {
+function body(item, items, { policies, site }) {
   const photos = photosOf(item);
   const sold = !item.variations.some(isOpen);
   const spec = specLine(item.description);
@@ -461,6 +467,7 @@ function body(item, items, { policies }) {
             sizes: i ? "(min-width: 900px) 270px, 50vw" : "(min-width: 900px) 560px, 100vw",
             widths: i ? [400, 800, 1600] : [800, 1600], // the sizes scripts/warm-photos.mjs makes for every photo
             eager: i === 0,
+            pinMedia: site ? site + sized(p, 1200, "jpeg") : "",
           });
           const zoom = `<a class="zoom" href="${esc(sized(p, 1600, "webp"))}" data-alt="${esc(alt)}" data-title="${esc(item.name)}"${spec ? ` data-desc="${esc(spec)}"` : ""}>${pic}</a>`;
           return i === 0 && sold ? `<div class="piece-photo">${zoom}<span class="sold-badge">Sold</span></div>` : zoom;
@@ -530,11 +537,11 @@ export function renderPiece({ item, items, shell, site }) {
     return shell
       .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
       .replace("</head>", () => `${headTags(item, site)}</head>`)
-      .replace("[[piece]]", () => body(item, items, { policies: shell.includes('href="/policies.html"') }));
+      .replace("[[piece]]", () => body(item, items, { policies: shell.includes('href="/policies.html"'), site }));
   return (
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title>` +
     `<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">` +
-    `${headTags(item, site)}</head><body><main>${body(item, items, { policies: false })}</main></body></html>`
+    `${headTags(item, site)}</head><body><main>${body(item, items, { policies: false, site })}</main></body></html>`
   );
 }
 
@@ -620,12 +627,13 @@ export function productHighlightsFor(item) {
 }
 
 /**
- * Google Merchant Center + Pinterest Catalogs RSS 2.0 XML product feed (/p/merchant.xml).
- * Lists every available piece (permanently sold one-of-a-kind items are omitted per Google Merchant
- * Center guidelines), with identifier_exists=no (and no g:brand conflict), Google Product Taxonomy
- * ID, glaze color, 3D dimensions, item + shipping weights, and WA / US Ground shipping rates.
+ * RSS 2.0 XML product feed (/p/merchant.xml for Google Merchant Center; /p/pinterest.xml for Pinterest Catalogs).
+ * Lists every available piece (permanently sold one-of-a-kind items are omitted per Merchant Center guidelines),
+ * with Google Product Taxonomy ID, glaze color, 3D dimensions, item + shipping weights, and WA / US Ground rates.
+ * Google expects `in_stock` + `identifier_exists=no` (no `g:brand`); Pinterest expects `in stock` + `g:brand`.
  */
-export function piecesMerchantFeed(items, site) {
+export function piecesMerchantFeed(items, site, { target = "google" } = {}) {
+  const pinterest = target === "pinterest";
   const entries = items.flatMap((item) => {
     const open = item.variations.filter(isOpen);
     if (!open.length) return [];
@@ -648,10 +656,10 @@ export function piecesMerchantFeed(items, site) {
         `<link>${esc(url)}</link>`,
         ...(photos[0] ? [`<g:image_link>${esc(site + sized(photos[0], 1200, "jpeg"))}</g:image_link>`] : []),
         ...photos.slice(1, 11).map((p) => `<g:additional_image_link>${esc(site + sized(p, 1200, "jpeg"))}</g:additional_image_link>`),
-        `<g:availability>in_stock</g:availability>`,
+        `<g:availability>${pinterest ? "in stock" : "in_stock"}</g:availability>`,
         `<g:price>${(v.price / 100).toFixed(2)} ${esc(v.currency ?? "USD")}</g:price>`,
         `<g:condition>new</g:condition>`,
-        `<g:identifier_exists>no</g:identifier_exists>`,
+        ...(pinterest ? [`<g:brand>${SITE_NAME}</g:brand>`] : [`<g:identifier_exists>no</g:identifier_exists>`]),
         `<g:google_product_category>${esc(gpc.codeValue)}</g:google_product_category>`,
         ...(item.category ? [`<g:product_type>${esc(item.category)}</g:product_type>`] : []),
         `<g:material>${esc(materialOf(item))}</g:material>`,
@@ -686,3 +694,6 @@ export function piecesMerchantFeed(items, site) {
     `</rss>\n`
   );
 }
+
+/** Pinterest Catalogs RSS 2.0 XML product feed (/p/pinterest.xml). */
+export const piecesPinterestFeed = (items, site) => piecesMerchantFeed(items, site, { target: "pinterest" });

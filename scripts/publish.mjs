@@ -101,7 +101,7 @@ if (!DRY) {
   const gone = [...removed.matchAll(/^delete: s3:\/\/[^/]+\/(.+)$/gm)].map((m) => m[1].trim());
   const paths = [...new Set([...built, ...gone])].filter((f) => !isHashed(f)).map((f) => `/${encodeURI(f)}`);
   if (paths.includes("/index.html")) paths.push("/"); // the home page is also cached as /
-  paths.push("/p/sitemap.xml", "/p/feed.xml", "/p/merchant.xml");
+  paths.push("/p/sitemap.xml", "/p/feed.xml", "/p/merchant.xml", "/p/pinterest.xml");
   const id = JSON.parse(
     aws("cloudfront", "create-invalidation", "--distribution-id", outputs.DistributionId, "--paths", ...paths, "--output", "json"),
   ).Invalidation.Id;

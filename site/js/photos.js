@@ -16,10 +16,18 @@ export const RETRY_MS = [1000, 3000];
 /**
  * A <picture> offering AVIF, then WebP, at the given widths.
  * @param {string} url Square photo URL
- * @param {{ sizes: string, widths?: number[], alt?: string, eager?: boolean }} opts
+ * @param {{ sizes: string, widths?: number[], alt?: string, eager?: boolean, pinUrl?: string, nopin?: boolean }} opts
  */
-export function picture(url, { sizes, widths = [400, 800], alt = "", eager = false }) {
+export function picture(url, { sizes, widths = [400, 800], alt = "", eager = false, pinUrl = "", nopin = false }) {
   const pic = document.createElement("picture");
+  const applyPin = (/** @type {HTMLImageElement} */ el) => {
+    if (nopin) {
+      el.dataset.pinNopin = "true";
+    } else if (typeof location !== "undefined" && /^https?:$/.test(location.protocol)) {
+      el.dataset.pinMedia = `${location.origin}${sized(url, 1200, "jpeg")}`;
+      if (pinUrl) el.dataset.pinUrl = pinUrl;
+    }
+  };
   // Each try gets new elements: browsers don't reliably show a photo that loads after the same
   // <img> failed.
   const attempt = (retry) => {
@@ -33,12 +41,14 @@ export function picture(url, { sizes, widths = [400, 800], alt = "", eager = fal
       decoding: "async",
     });
     if (!eager) img.loading = "lazy";
+    applyPin(img);
     img.addEventListener(
       "error",
       () => {
         const wait = RETRY_MS[retry];
         if (wait !== undefined) return setTimeout(() => attempt(retry + 1), wait * (0.75 + Math.random() / 2));
         const original = Object.assign(document.createElement("img"), { src: url, alt, decoding: "async" });
+        applyPin(original);
         pic.replaceChildren(original);
       },
       { once: true },
