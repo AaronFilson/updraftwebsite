@@ -41,7 +41,8 @@ test("photo requests only accept the stage's Square photo host, fixed widths and
     "not a url",
   ])
     assert.ok(parseRequest({ u, w: "800", f: "avif" }).error, u);
-  assert.ok(parseRequest({ u: SQUARE_PHOTO, w: "801", f: "avif" }).error);
+  for (const w of ["801", "0800", "+800", "800.0", "8e2", " 800"])
+    assert.ok(parseRequest({ u: SQUARE_PHOTO, w, f: "avif" }).error, `non-canonical width "${w}" must be rejected`);
   assert.ok(parseRequest({ u: SQUARE_PHOTO, w: "800", f: "gif" }).error);
   assert.ok(parseRequest({ u: SQUARE_PHOTO, w: "800", f: "constructor" }).error);
 });
@@ -52,6 +53,18 @@ test("the photo function answers bad requests without fetching anything", async 
     queryStringParameters: { u: "https://example.com/a.jpg", w: "400", f: "webp" },
   });
   assert.equal(bad.statusCode, 400);
+  const cacheBust = await images({
+    requestContext: { http: { method: "GET" } },
+    rawQueryString: `u=${SQUARE_PHOTO.replace("https", "%68ttps")}&w=400&f=webp`,
+    queryStringParameters: { u: SQUARE_PHOTO, w: "400", f: "webp" },
+  });
+  assert.equal(cacheBust.statusCode, 400, "percent-encoded unreserved ASCII characters are rejected");
+  const normalEncoded = await images({
+    requestContext: { http: { method: "GET" } },
+    rawQueryString: `u=${encodeURIComponent("https://example.com/a.jpg")}&w=400&f=webp`,
+    queryStringParameters: { u: "https://example.com/a.jpg", w: "400", f: "webp" },
+  });
+  assert.equal(normalEncoded.statusCode, 400);
   assert.equal((await images({ requestContext: { http: { method: "POST" } } })).statusCode, 405);
 });
 
@@ -72,7 +85,8 @@ test("the photo function only resizes photos in the shop's own catalog, and surv
     if (url === NOT_AN_IMAGE) return new Response("<html>not a photo</html>");
     return new Response("", { status: 404 });
   });
-  const get = (u, w = "400") => images({ requestContext: { http: { method: "GET" } }, queryStringParameters: { u, w, f: "webp" } });
+  const get = (u, w = "400", rawQueryString = `u=${encodeURIComponent(u)}&w=${w}&f=webp`) =>
+    images({ requestContext: { http: { method: "GET" } }, rawQueryString, queryStringParameters: { u, w, f: "webp" } });
   const catalogReads = () => asked.filter((u) => u.endsWith("/api/catalog")).length;
 
   const ok = await get(SQUARE_PHOTO);

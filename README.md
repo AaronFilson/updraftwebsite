@@ -8,7 +8,7 @@ Live at [updraftpotterystudio.com](https://updraftpotterystudio.com). Static sto
 Browser ─▶ CloudFront (HTTPS, security headers, CSP, caching)
             ├─ /*              ─▶ private S3 bucket (OAC) — prebuilt HTML, AVIF/WebP, inlined CSS
             ├─ /p/*            ─▶ Api Lambda (AWS_IAM OAC) — /p/<id> piece pages + /p/sitemap.xml
-            ├─ /api/img        ─▶ Images Lambda (AWS_IAM OAC, sharp) — allowlisted Square photo resizer (1 yr cache)
+            ├─ /api/img        ─▶ Images Lambda (AWS_IAM OAC, sharp) — allowlisted Square photo resizer (1 yr cache, Origin Shield)
             ├─ /api/checkout   ─▶ Checkout Lambda (AWS_IAM OAC, concurrency 1) — serialized one-of-a-kind checkout
             └─ /api/*          ─▶ Api Lambda (AWS_IAM OAC) — catalog, shipping/tax quote, newsletter signup
                                        └─ Square APIs (token from SSM Parameter Store; never in browser or deploys)
@@ -83,11 +83,11 @@ Each Lambda function can only run so many copies at once (reserved concurrency).
 
 | Function | Setting | prod | staging | When it's reached |
 | --- | --- | --- | --- | --- |
-| Api (catalog, quote, signup, piece pages) | `apiConcurrency` | 5 | 2 | Busy pages get a 429; the photo resizer retries its catalog check. |
+| Api (catalog, quote, signup, piece pages) | `apiConcurrency` | 30 | 2 | Busy pages get a 429; the photo resizer retries its catalog check. |
 | Checkout | fixed in `backend/template.yaml` | 1 | 1 | On purpose: one order at a time, so a one-of-a-kind piece can't sell twice. Buyers queue and retry. |
-| Images (photo resizer) | `imagesConcurrency` | 5 | 5 | The first visit after new photos asks for more resizes at once; the page retries each photo twice, then shows Square's full-size original. `npm run warm-photos` makes every copy ahead of time. |
+| Images (photo resizer) | `imagesConcurrency` | 30 | 5 | The first visit after new photos asks for more resizes at once; the page retries each photo twice, then shows Square's full-size original. `npm run warm-photos` makes every copy ahead of time in Origin Shield (`us-east-1`). |
 
-The account needs 10 unreserved on top of all of these (both stages together: 19 reserved now). A new AWS account with a low Lambda concurrency quota can't reserve any; deploy with `apiConcurrency: 0` there, which turns off every reservation.
+AWS reserves an unreserved pool (100 on standard 1,000-concurrency accounts, 10 on reduced-quota accounts) on top of all of these (both stages together: 69 reserved now). On a new AWS account with a low Lambda concurrency quota, deploy with `apiConcurrency: 0`, which turns off the `Api` and `Images` reservations (`Checkout` keeps its 1).
 
 ## Setup
 

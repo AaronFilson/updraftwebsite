@@ -35,10 +35,19 @@ export function parseRequest(q = {}, env = process.env.SQUARE_ENV) {
     return { error: "u must be a Square photo URL" };
   if (url.username || url.password || url.port || url.search || url.hash) return { error: "u must be a Square photo URL" };
   const width = Number(q.w);
-  if (!WIDTHS.includes(width)) return { error: `w must be one of ${WIDTHS.join(", ")}` };
+  if (String(width) !== q.w || !WIDTHS.includes(width)) return { error: `w must be one of ${WIDTHS.join(", ")}` };
   const format = String(q.f ?? "");
   if (!Object.hasOwn(ENCODE, format)) return { error: "f must be avif, webp or jpeg" };
   return { url: u, width, format };
+}
+
+// RFC 3986 unreserved characters ([A-Za-z0-9._~-]) never need percent-encoding; rejecting them in the
+// raw query string stops attackers from minting distinct CloudFront cache keys (%68%74%74%70%73...) for one photo.
+function hasEncodedUnreserved(raw = "") {
+  for (const [, hex] of raw.matchAll(/%([0-9a-fA-F]{2})/g)) {
+    if (/[A-Za-z0-9._~-]/.test(String.fromCharCode(parseInt(hex, 16)))) return true;
+  }
+  return false;
 }
 
 // The shop's photos, from its own catalog (through CloudFront, like a visitor). Re-read when a photo
@@ -80,7 +89,7 @@ export async function handler(event) {
   const method = event.requestContext?.http?.method ?? "GET";
   if (method !== "GET" && method !== "HEAD") return plain(405, "Method not allowed");
   const req = parseRequest(event.queryStringParameters ?? {});
-  if (req.error) return plain(400, req.error);
+  if (req.error || hasEncodedUnreserved(event.rawQueryString)) return plain(400, req.error ?? "u must be a Square photo URL");
 
   try {
     if (!(await isShopPhoto(req.url))) return plain(404, "Not one of the shop's photos", "public, max-age=60");

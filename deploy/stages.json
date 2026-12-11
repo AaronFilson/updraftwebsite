@@ -11,8 +11,8 @@
     "squareLocationId": "CQ5ZYKRG4KNAQ",
     "squareTokenParam": "/updraft/prod/square-access-token",
     "newsletterGroupId": "7P07F7ZHJ3BJHT0PV01WJBSV24",
-    "apiConcurrency": 15,
-    "imagesConcurrency": 5,
+    "apiConcurrency": 30,
+    "imagesConcurrency": 30,
     "alertEmail": "aaronfilson@gmail.com"
   },
   "staging": {
