@@ -8,7 +8,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { currentStage } from "./stage.mjs";
 
-const AT_ONCE = 2;
+const MIN_AT_ONCE = 2;
+const MAX_AT_ONCE = 8;
+
+/**
+ * Picks a parallel warm worker count from a stage's imagesConcurrency (up to 1/3 of the cap,
+ * clamped to 2..8), speeding up big weekly batches while leaving most capacity free for shoppers.
+ * @param {number} [imagesConcurrency]
+ */
+export function warmConcurrencyFor(imagesConcurrency = 5) {
+  return Math.min(MAX_AT_ONCE, Math.max(MIN_AT_ONCE, Math.floor(Number(imagesConcurrency || 5) / 3)));
+}
 
 // The sizes the site uses (site/js/shop.js cards, site/js/piece-view.js, and backend/src/piece-page.mjs:
 // the piece page's photos, and the 1200px JPEGs in its preview and product data).
@@ -28,14 +38,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /**
  * Polls `/api/catalog` until optional newly uploaded item IDs / photo URLs are visible, then warms
  * every resized `/api/img` variant for the stage's catalog through CloudFront.
- * @param {{ siteUrl: string }} stage
- * @param {{ waitForIds?: string[], waitForUrls?: string[], pollMs?: number, maxWaitMs?: number, retryNotFoundMs?: number, retryBusyBaseMs?: number, fetchImpl?: typeof fetch }} [opts]
+ * @param {{ siteUrl: string, imagesConcurrency?: number }} stage
+ * @param {{ waitForIds?: string[], waitForUrls?: string[], concurrency?: number, pollMs?: number, maxWaitMs?: number, retryNotFoundMs?: number, retryBusyBaseMs?: number, fetchImpl?: typeof fetch }} [opts]
  */
 export async function warmPhotos(
   stage,
   {
     waitForIds = [],
     waitForUrls = [],
+    concurrency = warmConcurrencyFor(stage.imagesConcurrency),
     pollMs = 5_000,
     maxWaitMs = 60_000,
     retryNotFoundMs = 65_000,
@@ -84,7 +95,8 @@ export async function warmPhotos(
       (i === 0 ? MAIN : OTHER).map(([w, f]) => `${stage.siteUrl}/api/img?u=${encodeURIComponent(photo)}&w=${w}&f=${f}`),
     ),
   );
-  console.log(`Warming ${urls.length} photo copies on ${stage.siteUrl}, ${AT_ONCE} at a time`);
+  const atOnce = Math.max(1, concurrency);
+  console.log(`Warming ${urls.length} photo copies on ${stage.siteUrl}, ${atOnce} at a time`);
 
   const tally = { hit: 0, made: 0, failed: [], timedOut };
   async function warm(url) {
@@ -110,7 +122,7 @@ export async function warmPhotos(
   }
   const queue = [...urls];
   await Promise.all(
-    Array.from({ length: AT_ONCE }, async () => {
+    Array.from({ length: atOnce }, async () => {
       while (queue.length) await warm(queue.shift());
     }),
   );

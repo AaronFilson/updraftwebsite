@@ -99,6 +99,7 @@ Resources:
     Properties:
       CodeUri: .build-images # the images bundle and sharp's Linux binaries, never the backend folder
       MemorySize: 1024 # encoding is CPU-bound, and Lambda gives CPU in proportion to memory
+      Timeout: 30
       # Only the catalog's photos are taken, so the work is bounded anyway. Past this many at once Lambda
       # answers 429; the page retries, and loading photos pre-makes the copies (scripts/warm-photos.mjs).
       ReservedConcurrentExecutions: !If [CapConcurrency, !Ref ImagesConcurrency, !Ref AWS::NoValue]

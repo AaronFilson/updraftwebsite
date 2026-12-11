@@ -333,12 +333,15 @@ Resources:
               OriginAccessControlId: !If [LockCheckout, !GetAtt ApiAccessControl.Id, !Ref AWS::NoValue]
               CustomOriginConfig: { OriginProtocolPolicy: https-only, OriginSSLProtocols: [TLSv1.2] }
             - !Ref AWS::NoValue
+          # Origin Shield in us-east-1 (next to the Images Lambda) gives all regional edge caches one shared
+          # parent, so each photo variant is resized once globally and one warm-photos run warms every region.
           - !If
             - HasImages
             - Id: images
               DomainName: !Ref ImagesDomain
               OriginAccessControlId: !If [LockImages, !GetAtt ApiAccessControl.Id, !Ref AWS::NoValue]
               CustomOriginConfig: { OriginProtocolPolicy: https-only, OriginSSLProtocols: [TLSv1.2] }
+              OriginShield: { Enabled: true, OriginShieldRegion: us-east-1 }
             - !Ref AWS::NoValue
         DefaultCacheBehavior:
           TargetOriginId: site

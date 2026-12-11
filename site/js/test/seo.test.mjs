@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { INDEXNOW_KEY, submitIndexNow } from "../../../scripts/indexnow.mjs";
-import { warmPhotos } from "../../../scripts/warm-photos.mjs";
+import { warmPhotos, warmConcurrencyFor } from "../../../scripts/warm-photos.mjs";
 import { summarizeLogLines } from "../../../scripts/seo-logs.mjs";
 import { buildPinterestCsv, pinterestBoardFor } from "../../../scripts/pinterest-csv.mjs";
 
@@ -246,4 +246,26 @@ test("buildPinterestCsv maps catalog items to themed boards with unique utm_cont
   assert.match(rows[0].link, /^https:\/\/updraftpotterystudio\.com\/p\/ITEM_BOWL_1\?utm_source=pinterest&utm_medium=pin&utm_content=/);
   assert.ok(csv.startsWith("Title,Media URL,Pinterest board,Thumbnail,Description,Link,Publish date,Keywords\n"));
   assert.ok(!csv.includes("ITEM_SOLD_2"));
+});
+
+test("prod photo resizer concurrency covers high-output weekly drops and site.yaml shields the images origin", async () => {
+  const ROOT = path.resolve(SITE, "..");
+  const stages = JSON.parse(await readFile(path.join(ROOT, "deploy", "stages.json"), "utf8"));
+  assert.ok(stages.prod.imagesConcurrency >= 25, "prod imagesConcurrency should cover large weekly pottery drops and feed crawls");
+  assert.ok(
+    stages.prod.imagesConcurrency <= stages.prod.apiConcurrency,
+    "prod imagesConcurrency should stay within apiConcurrency for cold catalog checks",
+  );
+  assert.equal(warmConcurrencyFor(stages.staging.imagesConcurrency), 2);
+  assert.equal(warmConcurrencyFor(stages.prod.imagesConcurrency), 8);
+
+  const siteYaml = (await readFile(path.join(ROOT, "deploy", "site.yaml"), "utf8"))
+    .split(/\r?\n/)
+    .filter((line) => !/^\s*#/.test(line))
+    .join("\n");
+  const imagesOrigin =
+    siteYaml.match(/- Id: images\b[\s\S]*?(?=\n\s*(?:- !Ref AWS::NoValue|- !If\b|- Id:|DefaultCacheBehavior:)|$)/)?.[0] ?? "";
+  assert.match(imagesOrigin, /\bOriginShield:[\s\S]*?\bEnabled:\s*true\b/);
+  assert.match(imagesOrigin, /\bOriginShield:[\s\S]*?\bOriginShieldRegion:\s*us-east-1\b/);
+  assert.equal((siteYaml.match(/\bOriginShield:/g) ?? []).length, 1, "only the cached images origin should use OriginShield");
 });
