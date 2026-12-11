@@ -10,7 +10,7 @@
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import { renderPiece, gonePage, piecesSitemap, piecesFeed, piecesMerchantFeed } from "../backend/src/piece-page.mjs";
+import { renderPiece, gonePage, piecesSitemap, piecesFeed, piecesMerchantFeed, piecesPinterestFeed } from "../backend/src/piece-page.mjs";
 
 const DIST = path.resolve(import.meta.dirname, "..", "dist");
 const args = process.argv.slice(2);
@@ -73,6 +73,8 @@ async function piecePage(res, url) {
   if (url.pathname === "/p/feed.xml")
     return res.writeHead(200, { "content-type": "application/atom+xml; charset=utf-8" }).end(piecesFeed(items, site));
   if (url.pathname === "/p/merchant.xml") return res.writeHead(200, { "content-type": TYPES[".xml"] }).end(piecesMerchantFeed(items, site));
+  if (url.pathname === "/p/pinterest.xml")
+    return res.writeHead(200, { "content-type": TYPES[".xml"] }).end(piecesPinterestFeed(items, site));
   const item = items.find((i) => i.id === url.pathname.slice(3));
   if (!item) return res.writeHead(410, { "content-type": TYPES[".html"], "x-robots-tag": "noindex" }).end(gonePage());
   const shell = await readFile(path.join(DIST, "piece-shell.html"), "utf8").catch(() => null);

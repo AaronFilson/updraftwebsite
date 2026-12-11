@@ -2,7 +2,7 @@
 // full description, Add to cart, and a link to share. shop.js opens it for #p-ITEM links (from the
 // home page, a click on a card, and the back button). A shared /p/ITEM link is the piece's own page.
 import { picture } from "./photos.js";
-import { specLine, descriptionRest } from "./shop-logic.js";
+import { specLine, descriptionRest, photoAlt } from "./shop-logic.js";
 import { sharePiece } from "./share.js";
 
 /**
@@ -42,8 +42,9 @@ export function createPieceView({ buyControls, onClose }) {
         ? picture(photos[index], {
             sizes: "(min-width: 900px) 560px, 100vw",
             widths: [800, 1600],
-            alt: `${item.name}, photo ${index + 1}`,
+            alt: photoAlt(item, index),
             eager: true,
+            pinUrl: `${location.origin}/p/${encodeURIComponent(item.id)}`,
           })
         : Object.assign(document.createElement("div"), { className: "ph" }),
     );

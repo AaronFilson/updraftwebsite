@@ -9,6 +9,7 @@ import {
   phoneOk,
   fieldName as labelName,
   specLine,
+  photoAlt,
   typeCounts,
   showTypeFilters,
   productData,
@@ -193,11 +194,14 @@ function productCard(item) {
   };
   const media = Object.assign(document.createElement("a"), { className: "media", href, tabIndex: -1, onclick: openHere });
   media.setAttribute("aria-hidden", "true");
-  const specText = specLine(item.description);
-  const alt = specText ? `${item.name} — ${specText}` : item.name;
+  const alt = photoAlt(item, 0, { card: true });
   media.append(
     item.image
-      ? picture(item.image, { sizes: "(max-width: 599px) 46vw, 300px", alt })
+      ? picture(item.image, {
+          sizes: "(max-width: 599px) 46vw, 300px",
+          alt,
+          pinUrl: `${location.origin}/p/${encodeURIComponent(item.id)}`,
+        })
       : Object.assign(document.createElement("div"), { className: "ph" }),
   );
   const soldBadge = Object.assign(document.createElement("span"), { className: "sold-badge", textContent: "Sold" });

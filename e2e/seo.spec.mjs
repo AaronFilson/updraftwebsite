@@ -26,6 +26,7 @@ for (const [path, type, crumbs] of expectedTypes) {
     if (!crumbs) {
       await expect(page.locator("nav.crumbs")).toHaveCount(0);
       expect(schema["@graph"][0].areaServed.map((a) => a.name)).toContain("Tacoma");
+      expect(schema["@graph"][0].sameAs).toContain("https://www.pinterest.com/afilsonceramics/");
     } else {
       await expect(page.locator("nav.crumbs li")).toHaveText(crumbs);
       await expect(page.locator("nav.crumbs [aria-current='page']")).toHaveText(crumbs.at(-1));
@@ -93,6 +94,8 @@ test("sitemap-pages.xml includes lastmod and high-res gallery images, and IndexN
   const llmsText = await llmsRes.text();
   expect(llmsText).toContain("# Updraft Pottery Studio");
   expect(llmsText).toContain("/p/merchant.xml");
+  expect(llmsText).toContain("/p/pinterest.xml");
+  expect(llmsText).toContain("https://www.pinterest.com/afilsonceramics/");
 
   const res = await request.get("/sitemap-pages.xml");
   test.skip(res.status() === 404, "built without SITE_URL");
@@ -138,6 +141,14 @@ test("the Merchant Center feed (/p/merchant.xml) exposes Google Shopping fields 
   expect(xml).toContain("<g:shipping_weight>14 lb</g:shipping_weight>");
   expect(xml).toContain("<g:availability>in_stock</g:availability>");
   expect(xml).not.toContain("fixture-jar"); // permanently sold OOAK item omitted
+
+  const pinRes = await request.get("/p/pinterest.xml");
+  expect(pinRes.status()).toBe(200);
+  const pinXml = await pinRes.text();
+  expect(pinXml).toContain("<g:availability>in stock</g:availability>");
+  expect(pinXml).toContain("<g:brand>Updraft Pottery Studio</g:brand>");
+  expect(pinXml).not.toContain("<g:identifier_exists>");
+  expect(pinXml).not.toContain("fixture-jar");
 });
 
 test.describe("without JavaScript", () => {
@@ -156,6 +167,8 @@ test("about, kilns, and terms cross-link the studio pottery tools and entity sch
   const person = schema["@graph"][0].mainEntity;
   expect(person.sameAs).toContain("https://github.com/AaronFilson");
   expect(person.sameAs).toContain("https://glazecalcapp.com/about");
+  expect(person.sameAs).toContain("https://www.pinterest.com/afilsonceramics/");
+  await expect(page.locator('footer a[href="https://www.pinterest.com/afilsonceramics/"]')).toHaveCount(1);
   const app = schema["@graph"].find((n) => n["@type"] === "WebApplication");
   expect(app).toMatchObject({ name: "Glazecalc", url: "https://glazecalcapp.com/" });
   expect(app.author["@id"]).toMatch(/\/about\.html#aaron$/);

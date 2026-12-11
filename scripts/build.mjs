@@ -67,7 +67,11 @@ const jsonForScript = (data) => JSON.stringify(data).replace(/</g, "\\u003c");
 const mb = (bytes) => (bytes / 1048576).toFixed(1) + " MB";
 const hash = (buf) => createHash("sha256").update(buf).digest("hex").slice(0, 8);
 const readData = async (file) => JSON.parse(await readFile(path.join(SRC, "data", file), "utf8"));
-const SAME_AS = ["https://www.instagram.com/aaronmakespottery/", "https://www.facebook.com/AaronFilsonCeramics/"];
+const SAME_AS = [
+  "https://www.instagram.com/aaronmakespottery/",
+  "https://www.facebook.com/AaronFilsonCeramics/",
+  "https://www.pinterest.com/afilsonceramics/",
+];
 const PERSON_SAME_AS = [...SAME_AS, "https://github.com/AaronFilson", "https://glazecalcapp.com/about"];
 
 // Turns a gallery photo's title into a readable URL slug without cutting mid-word, so Google Images
@@ -181,6 +185,7 @@ function figureHtml(entry, meta, eager, only) {
   const sizes = `(max-width:600px) ${Math.round(r * 140)}px, ${Math.round(r * 260)}px`;
   const alt = esc(entry.alt ?? entry.title);
   const full = m.full ? ` data-full="${m.full.url}" data-full-size="${mb(m.full.size)}"` : "";
+  const pinAttr = SITE_URL ? ` data-pin-media="${esc(`${SITE_URL}${m.full?.url ?? m.webp[widths.at(-1)]}`)}"` : "";
   const desc = entry.description ? ` data-desc="${esc(entry.description)}"` : "";
   const caption = entry.description
     ? `<span class="tile-title">${esc(entry.title)}</span> — ${esc(entry.description)}`
@@ -189,7 +194,7 @@ function figureHtml(entry, meta, eager, only) {
 <a href="${m.webp[widths.at(-1)]}" class="zoom" data-alt="${alt}" data-title="${esc(entry.title)}"${desc}${full}>
 <picture><source type="image/avif" srcset="${srcset("avif")}" sizes="${sizes}">
 <img src="${m.webp[only?.[0] ?? 400] ?? m.webp[400]}" srcset="${srcset("webp")}" sizes="${sizes}"
- width="${m.width}" height="${m.height}" alt="${alt}"${eager === "high" ? ' fetchpriority="high"' : eager ? "" : ' loading="lazy"'} decoding="async"></picture></a>
+ width="${m.width}" height="${m.height}" alt="${alt}"${pinAttr}${eager === "high" ? ' fetchpriority="high"' : eager ? "" : ' loading="lazy"'} decoding="async"></picture></a>
 <figcaption>${caption}</figcaption>
 </figure>`;
 }
@@ -231,7 +236,7 @@ async function heroShow(meta) {
     const portrait = m.width < m.height;
     return `<figure class="slide${portrait ? " portrait" : ""}${i ? "" : " is-active"}"${i ? ' aria-hidden="true"' : ""}>
 <picture><source type="image/avif" ${ss}="${set("avif")}" sizes="${sizes}">
-<img ${src}="${m.webp[w]}" ${ss}="${set("webp")}" sizes="${sizes}" width="${m.width}" height="${m.height}" alt="${esc(e.alt ?? e.title)}"${i ? "" : ' fetchpriority="high"'} decoding="async"></picture>
+<img ${src}="${m.webp[w]}" ${ss}="${set("webp")}" sizes="${sizes}" width="${m.width}" height="${m.height}" alt="${esc(e.alt ?? e.title)}" data-pin-nopin="true"${i ? "" : ' fetchpriority="high"'} decoding="async"></picture>
 <figcaption>${esc(e.title)}</figcaption>
 </figure>`;
   });
@@ -250,8 +255,9 @@ function photo(meta, image, alt, { sizes, only = [400, 800] }) {
   const ws = have.filter((w) => only.includes(w));
   if (!ws.length) ws.push(Math.min(...have));
   const set = (fmt) => ws.map((w) => `${m[fmt][w]} ${w}w`).join(", ");
+  const pinAttr = SITE_URL ? ` data-pin-media="${esc(`${SITE_URL}${m.full?.url ?? m.webp[Math.max(...have)]}`)}"` : "";
   return `<picture><source type="image/avif" srcset="${set("avif")}" sizes="${sizes}">
-<img src="${m.webp[ws[0]]}" srcset="${set("webp")}" sizes="${sizes}" width="${m.width}" height="${m.height}" alt="${esc(alt)}" loading="lazy" decoding="async"></picture>`;
+<img src="${m.webp[ws[0]]}" srcset="${set("webp")}" sizes="${sizes}" width="${m.width}" height="${m.height}" alt="${esc(alt)}"${pinAttr} loading="lazy" decoding="async"></picture>`;
 }
 
 async function makeOg(name, rel) {
@@ -742,11 +748,16 @@ async function loadPrerenderCatalog() {
 }
 
 const sizedCatalogUrl = (url, w, f) => `/api/img?u=${encodeURIComponent(url)}&w=${w}&f=${f}`;
-function catalogPic(url, sizes, alt = "") {
+function catalogPic(url, sizes, alt = "", itemId = "") {
   const set = (f) => [400, 800].map((w) => `${sizedCatalogUrl(url, w, f)} ${w}w`).join(", ");
+  const pinAttrs = SITE_URL
+    ? ` data-pin-media="${esc(`${SITE_URL}${sizedCatalogUrl(url, 1200, "jpeg")}`)}"${
+        itemId ? ` data-pin-url="${esc(`${SITE_URL}/p/${encodeURIComponent(itemId)}`)}"` : ""
+      }`
+    : "";
   return (
     `<picture><source type="image/avif" srcset="${esc(set("avif"))}" sizes="${sizes}">` +
-    `<img src="${esc(sizedCatalogUrl(url, 400, "webp"))}" srcset="${esc(set("webp"))}" sizes="${sizes}" width="800" height="800" alt="${esc(alt)}" loading="lazy" decoding="async"></picture>`
+    `<img src="${esc(sizedCatalogUrl(url, 400, "webp"))}" srcset="${esc(set("webp"))}" sizes="${sizes}" width="800" height="800" alt="${esc(alt)}"${pinAttrs} loading="lazy" decoding="async"></picture>`
   );
 }
 
@@ -766,7 +777,7 @@ function renderAvailable(items) {
     const alt = spec ? `${i.name} — ${spec}` : i.name;
     return (
       `<a class="card product-link" href="/p/${esc(i.id)}">` +
-      (img ? catalogPic(img, "(max-width: 599px) 46vw, 260px", alt) : '<div class="ph"></div>') +
+      (img ? catalogPic(img, "(max-width: 599px) 46vw, 260px", alt, i.id) : '<div class="ph"></div>') +
       `<div class="card-body"><h3>${esc(i.name)}</h3><span class="price">${esc(priceText(i))}</span></div></a>`
     );
   });
@@ -786,7 +797,7 @@ function renderShopCards(items) {
     const alt = spec ? `${i.name} — ${spec}` : i.name;
     return (
       `<article class="card"><a class="media" href="/p/${esc(i.id)}" tabindex="-1" aria-hidden="true">` +
-      (img ? catalogPic(img, "(max-width: 599px) 46vw, 300px", alt) : '<div class="ph"></div>') +
+      (img ? catalogPic(img, "(max-width: 599px) 46vw, 300px", alt, i.id) : '<div class="ph"></div>') +
       `</a><div class="card-body"><h3><a href="/p/${esc(i.id)}">${esc(i.name)}</a></h3>` +
       (spec ? `<p class="spec">${esc(spec)}</p>` : "") +
       `<div class="row"><span class="price">${esc(priceText(i))}</span></div></div></article>`
@@ -1034,9 +1045,16 @@ function llmsTxt(base, hasPolicies) {
     "## Product Feeds & Sitemaps",
     "",
     `- [Merchant Product Feed (RSS 2.0 XML)](${base}/p/merchant.xml): Live in-stock catalog with prices, availability, 3D inch dimensions, weights, materials, colors, and WA/US shipping rates.`,
+    `- [Pinterest Product Feed (RSS 2.0 XML)](${base}/p/pinterest.xml): Live in-stock catalog formatted for Pinterest Catalogs (\`in stock\` availability and studio brand).`,
     `- [Available Pieces Feed (Atom 1.0)](${base}/p/feed.xml): Live feed of currently available pieces.`,
     `- [Pieces Sitemap](${base}/p/sitemap.xml): Individual \`/p/<id>\` URLs and high-resolution product photos.`,
     `- [Sitemap Index](${base}/sitemap.xml): Static pages and dynamic piece sitemaps.`,
+    "",
+    "## Social & Follow",
+    "",
+    "- [Instagram](https://www.instagram.com/aaronmakespottery/): Kiln openings, glazing, and new work.",
+    "- [Pinterest](https://www.pinterest.com/afilsonceramics/): Curated boards of porcelain bowls, stoneware vases, tableware, soda-fired pottery, and kiln builds.",
+    "- [Facebook](https://www.facebook.com/AaronFilsonCeramics/): Studio updates and new releases.",
     "",
     "## Open-Source Ceramic Tools by Aaron Filson",
     "",

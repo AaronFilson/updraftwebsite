@@ -47,6 +47,8 @@ test("cards show the spec line and resized photos", async ({ page }) => {
   const card = page.locator("#p-item-bowl");
   await expect(card.locator(".spec")).toHaveText("Cone 10 porcelain · celadon · 5½″ × 3″");
   await expect(card.locator("img")).toHaveAttribute("src", `/api/img?u=${encodeURIComponent(PHOTO(1))}&w=400&f=webp`);
+  await expect(card.locator("img")).toHaveAttribute("data-pin-media", /\/api\/img\?u=.*&w=1200&f=jpeg$/);
+  await expect(card.locator("img")).toHaveAttribute("data-pin-url", /\/p\/item-bowl$/);
   await expect(card.locator("source")).toHaveAttribute("type", "image/avif");
 });
 
@@ -85,8 +87,10 @@ test("the detail view: photos, full description, add to cart, then Escape return
   await expect(dialog(page).locator(".piece-spec")).toHaveText("Cone 10 porcelain · celadon · 5½″ × 3″");
   await expect(dialog(page).locator(".piece-desc p")).toHaveText(["Thrown and trimmed in Tacoma.", "Soda fired."]);
   await expect(dialog(page).locator(".piece-count")).toHaveText("1 of 3");
+  await expect(dialog(page).locator(".piece-frame img")).toHaveAttribute("alt", "Celadon bowl — Cone 10 porcelain · celadon · 5½″ × 3″");
   await page.keyboard.press("ArrowRight");
   await expect(dialog(page).locator(".piece-count")).toHaveText("2 of 3");
+  await expect(dialog(page).locator(".piece-frame img")).toHaveAttribute("alt", "Celadon bowl, photo 2");
   await dialog(page).getByRole("button", { name: "Previous photo" }).click();
   await expect(dialog(page).locator(".piece-count")).toHaveText("1 of 3");
   await dialog(page).getByRole("button", { name: "Add to cart: Celadon bowl" }).click();

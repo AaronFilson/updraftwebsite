@@ -2,7 +2,7 @@
 // page. If the shop can't be reached the section is hidden; the hero's Shop button still works.
 import { getJson } from "./api.js";
 import { money } from "./cart.js";
-import { availableNow, fromPrice, specLine } from "./shop-logic.js";
+import { availableNow, fromPrice, photoAlt } from "./shop-logic.js";
 import { picture } from "./photos.js";
 
 const SHOW = 4;
@@ -12,10 +12,13 @@ const list = document.getElementById("available-list");
 /** @param {import("./shop-logic.js").Item} item */
 function card(item) {
   const a = Object.assign(document.createElement("a"), { className: "card product-link", href: `/p/${item.id}` });
-  const spec = specLine(item.description);
   a.append(
     item.image
-      ? picture(item.image, { sizes: "(max-width: 599px) 46vw, 260px", alt: spec ? `${item.name} — ${spec}` : item.name })
+      ? picture(item.image, {
+          sizes: "(max-width: 599px) 46vw, 260px",
+          alt: photoAlt(item, 0, { card: true }),
+          pinUrl: `${location.origin}/p/${encodeURIComponent(item.id)}`,
+        })
       : Object.assign(document.createElement("div"), { className: "ph" }),
   );
   const body = Object.assign(document.createElement("div"), { className: "card-body" });

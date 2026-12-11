@@ -9,6 +9,7 @@ import {
   renderPiece,
   structuredData,
   pieceTitle,
+  photoAlt,
   parseDimensions,
   googleCategoryFor,
   colorOf,
@@ -141,8 +142,9 @@ function fakeCatalog({
       list: async () =>
         iter([
           { type: "CATEGORY", id: "C1", categoryData: { name: "Bowls" } },
-          { type: "IMAGE", id: "M1", imageData: { url: SQUARE_PHOTO } },
-          { type: "IMAGE", id: "M2", imageData: { url: SQUARE_PHOTO.replace("abc", "def") } },
+          // load-items.mjs / replace-photos.mjs set Square imageData.caption to the item's name by default.
+          { type: "IMAGE", id: "M1", imageData: { url: SQUARE_PHOTO, caption: name } },
+          { type: "IMAGE", id: "M2", imageData: { url: SQUARE_PHOTO.replace("abc", "def"), caption: name } },
           {
             type: "ITEM",
             id: "I1",
@@ -175,6 +177,33 @@ test("the catalog lists every photo, in order, the piece's type and its item and
   assert.equal(items[0].category, "Bowls");
   assert.equal(items[0].shipLb, 14);
   assert.equal(items[0].itemLb, 2.25);
+  assert.equal(items[0].imageCaptions, undefined, "captions identical to item.name are omitted");
+});
+
+test("photoAlt ignores captions duplicating the piece name while keeping custom captions", () => {
+  const base = {
+    name: "Slim lantern vase",
+    description: "Cone 6 stoneware · Tacoma crackle 26 glaze · 9½″ × 4¾″\nThrown in Tacoma.",
+  };
+  assert.equal(
+    photoAlt({ ...base, imageCaptions: ["Slim lantern vase", "  slim lantern vase "] }, 0),
+    "Slim lantern vase — Cone 6 stoneware · Tacoma crackle 26 glaze · 9½″ × 4¾″",
+  );
+  assert.equal(photoAlt({ ...base, imageCaptions: ["Slim lantern vase", "Slim lantern vase"] }, 1), "Slim lantern vase, photo 2");
+  assert.equal(
+    photoAlt({ ...base, imageCaptions: ["Interior lantern motif", "Foot ring detail"] }, 1),
+    "Slim lantern vase — Foot ring detail",
+  );
+  assert.equal(
+    photoAlt({ ...base, imageCaptions: ["Slim lantern vase — foot ring detail"] }, 0),
+    "Slim lantern vase — foot ring detail",
+    "does not double-prefix captions that already begin with the piece name",
+  );
+  assert.equal(
+    photoAlt({ name: "Mug", description: "", imageCaptions: ["Mugwort ash glaze closeup"] }, 0),
+    "Mug — Mugwort ash glaze closeup",
+    "prefix check respects word boundary",
+  );
 });
 
 // The JSON-LD block of a page.
@@ -192,6 +221,7 @@ test("a piece's page has its name, price, photos, words and product data, and no
   assert.match(res.body, /<a class="btn" href="\/shop\.html#p-I1">Buy in the shop<\/a>/, "works without the script");
   assert.match(res.body, /alt="Celadon bowl — Cone 10 porcelain · celadon · 8″ × 3½″"/);
   assert.match(res.body, /alt="Celadon bowl, photo 2"/);
+  assert.ok(!res.body.includes("data-pin-media="), "omits relative data-pin-media when ALLOWED_ORIGIN is unset");
   assert.match(res.body, /<meta property="og:title" content="Celadon bowl · \$65\.00">/);
   assert.match(res.body, /<meta property="og:description" content="Cone 10 porcelain · celadon · 8″ × 3½″">/);
   assert.match(res.body, /<meta property="og:image:alt" content="Celadon bowl — Cone 10 porcelain · celadon · 8″ × 3½″">/);
@@ -381,12 +411,19 @@ test("a piece's page goes into the site's shell; without one it's a plain page k
   const { ALLOWED_ORIGIN } = await import("../src/config.mjs");
   const site = ALLOWED_ORIGIN === "*" ? "" : ALLOWED_ORIGIN;
   const html = renderPiece({
-    item: { id: "I1", name: "Bowl", description: "", variations: [{ id: "V", name: "R", price: 100, stock: 0 }] },
+    item: {
+      id: "I1",
+      name: "Bowl",
+      description: "",
+      image: SQUARE_PHOTO,
+      variations: [{ id: "V", name: "R", price: 100, stock: 0 }],
+    },
     items: [],
     shell: SHELL,
     site: "https://s.example",
   });
   assert.match(html, /<title>Bowl – Handmade pottery \| Updraft Pottery Studio<\/title>/);
+  assert.match(html, /data-pin-media="https:\/\/s\.example\/api\/img\?u=[^"]+&amp;w=1200&amp;f=jpeg"/);
   assert.match(html, /<link rel="canonical" href="https:\/\/s\.example\/p\/I1">.*<\/head>/);
   assert.match(html, /<main id="main"><div class="wrap piece-page">/);
   assert.match(html, /<a href="\/policies\.html">Shipping, pickup &amp; returns<\/a>/, "the shell's menu has the policy page");
@@ -412,11 +449,17 @@ test("a piece's page goes into the site's shell; without one it's a plain page k
 
 test("other pieces still for sale are linked from a piece's page, and its text is escaped", () => {
   const piece = (id, name, stock) => ({ id, name, description: "", variations: [{ id: `${id}v`, name: "R", price: 1000, stock }] });
-  const items = [piece("A", 'Bowl <b>"x"</b>', 1), piece("B", "Mug", 1), piece("C", "Jar", 0), piece("D", "Cup", null)];
+  const items = [
+    piece("A", 'Bowl <b>"x"</b>', 1),
+    { ...piece("B", "Mug", 1), image: SQUARE_PHOTO },
+    piece("C", "Jar", 0),
+    piece("D", "Cup", null),
+  ];
   const html = renderPiece({ item: items[0], items, shell: null, site: "" });
   assert.ok(!html.includes("<b>"));
   assert.match(html, /<h1>Bowl &lt;b&gt;&quot;x&quot;&lt;\/b&gt;<\/h1>/);
   assert.match(html, /href="\/p\/B"/);
+  assert.match(html, /data-pin-nopin="true"/, "related 'More in the shop' thumbnails are excluded from URL pin scrapers");
   assert.match(html, /href="\/p\/D"/);
   assert.ok(!html.includes('href="/p/C"'), "sold pieces aren't offered");
   // A "<" in the product data can't close its script block.
@@ -480,10 +523,18 @@ test("the pieces' sitemap and Atom feed list pieces with dates and photos", asyn
   assert.equal([...merchant.body.matchAll(/<g:image_link>/g)].length, 1);
   assert.equal([...merchant.body.matchAll(/<g:additional_image_link>/g)].length, 1);
 
+  const pinterest = await get("/p/pinterest.xml");
+  assert.equal(pinterest.statusCode, 200);
+  assert.match(pinterest.headers["content-type"], /application\/xml/);
+  assert.ok(pinterest.body.includes("<g:availability>in stock</g:availability>"), "Pinterest requires space-separated 'in stock'");
+  assert.ok(pinterest.body.includes("<g:brand>Updraft Pottery Studio</g:brand>"));
+  assert.ok(!pinterest.body.includes("<g:identifier_exists>"));
+
   const soldMerchant = await (async () => {
     const sold = fakeCatalog();
     sold.inventory = { batchGetCounts: async () => iter([{ catalogObjectId: "V1", quantity: "0", calculatedAt: "2000-01-01T00:00:00Z" }]) };
     _setSquare(sold);
+    assert.ok(!(await get("/p/pinterest.xml")).body.includes("<g:id>I1</g:id>"));
     return get("/p/merchant.xml");
   })();
   assert.ok(!soldMerchant.body.includes("<g:id>I1</g:id>"), "permanently sold one-of-a-kind piece omitted from merchant.xml");
@@ -492,7 +543,7 @@ test("the pieces' sitemap and Atom feed list pieces with dates and photos", asyn
 test("HEAD requests on read routes mirror GET status and headers with an empty body", async () => {
   _setSquare(fakeCatalog());
   const head = (rawPath) => handler({ requestContext: { http: { method: "HEAD" } }, rawPath });
-  for (const path of ["/api/catalog", "/p/sitemap.xml", "/p/feed.xml", "/p/merchant.xml", "/p/I1"]) {
+  for (const path of ["/api/catalog", "/p/sitemap.xml", "/p/feed.xml", "/p/merchant.xml", "/p/pinterest.xml", "/p/I1"]) {
     const g = await get(path);
     const h = await head(path);
     assert.equal(h.statusCode, 200, path);
