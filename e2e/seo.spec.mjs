@@ -10,6 +10,7 @@ const expectedTypes = [
   ["/past-work.html", "CollectionPage", ["Home", "Past work"]],
   ["/about.html", "ProfilePage", ["Home", "About the studio"]],
   ["/kilns.html", "CollectionPage", ["Home", "Kiln projects"]],
+  ["/glazecalc.html", "WebPage", ["Home", "Glazecalc"]],
   ["/terms.html", "DefinedTermSet", ["Home", "Ceramic terms"]],
   ["/care.html", "WebPage", ["Home", "Shop", "Care & use"]],
   ["/policies.html", "WebPage", ["Home", "Shop", "Shipping, pickup & returns"]],
@@ -42,6 +43,7 @@ test("canonical 301 redirects resolve /index.html and extensionless page URLs", 
     ["/index.html", "/"],
     ["/shop?type=Bowls", "/shop.html?type=Bowls"],
     ["/about/", "/about.html"],
+    ["/glazecalc", "/glazecalc.html"],
     ["/past-work", "/past-work.html"],
     ["/gifts", "/gifts.html"],
   ]) {
@@ -93,6 +95,8 @@ test("sitemap-pages.xml includes lastmod and high-res gallery images, and IndexN
   expect(llmsRes.status()).toBe(200);
   const llmsText = await llmsRes.text();
   expect(llmsText).toContain("# Updraft Pottery Studio");
+  expect(llmsText).toContain("/glazecalc.html");
+  expect(llmsText).toContain("105 languages");
   expect(llmsText).toContain("/p/merchant.xml");
   expect(llmsText).toContain("/p/pinterest.xml");
   expect(llmsText).toContain("https://www.pinterest.com/afilsonceramics/");
@@ -160,18 +164,31 @@ test.describe("without JavaScript", () => {
   });
 });
 
-test("about, kilns, and terms cross-link the studio pottery tools and entity schema", async ({ page }) => {
+test("about, glazecalc, kilns, and terms cross-link the studio pottery tools and entity schema", async ({ page }) => {
   await page.goto("/about.html");
   await expect(page.locator('#projects a[href="https://glazecalcapp.com"]')).toHaveCount(1);
+  await expect(page.locator('#projects a[href="/glazecalc.html"]')).toHaveCount(1);
+  await expect(page.locator("#projects")).toContainText("105 language translations");
   const schema = JSON.parse(await page.locator('head script[type="application/ld+json"]').first().textContent());
   const person = schema["@graph"][0].mainEntity;
   expect(person.sameAs).toContain("https://github.com/AaronFilson");
   expect(person.sameAs).toContain("https://glazecalcapp.com/about");
   expect(person.sameAs).toContain("https://www.pinterest.com/afilsonceramics/");
   await expect(page.locator('footer a[href="https://www.pinterest.com/afilsonceramics/"]')).toHaveCount(1);
+  await expect(page.locator('footer a[href="/glazecalc.html"]')).toHaveCount(1);
   const app = schema["@graph"].find((n) => n["@type"] === "WebApplication");
   expect(app).toMatchObject({ name: "Glazecalc", url: "https://glazecalcapp.com/" });
   expect(app.author["@id"]).toMatch(/\/about\.html#aaron$/);
+
+  await page.goto("/glazecalc.html");
+  await expect(page.locator('main a.btn[href="https://glazecalcapp.com"]')).toHaveCount(1);
+  await expect(page.locator("#translations")).toContainText("Translated into 105 languages");
+  await expect(page.locator("#regional")).toContainText("Regional materials, cones, and safety info");
+  await expect(page.locator("main")).toContainText("106 countries");
+  const gcSchema = JSON.parse(await page.locator('head script[type="application/ld+json"]').first().textContent());
+  expect(gcSchema["@graph"][0].mainEntity).toEqual({ "@id": "https://glazecalcapp.com/#app" });
+  const gcApp = gcSchema["@graph"].find((n) => n["@type"] === "WebApplication");
+  expect(gcApp).toMatchObject({ name: "Glazecalc", url: "https://glazecalcapp.com/", isAccessibleForFree: true });
 
   await page.goto("/kilns.html");
   await expect(page.locator('#soda-kiln a[href="https://github.com/AaronFilson/kilndesigner"]')).toHaveCount(1);

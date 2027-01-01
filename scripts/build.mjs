@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import sharp from "sharp";
 import * as esbuild from "esbuild";
-import { minify } from "html-minifier-terser";
+import { minifyHtml } from "./minify-html.mjs";
 import { currentStage } from "./stage.mjs";
 import { INDEXNOW_KEY } from "./indexnow.mjs";
 import { priceText, specLine } from "../backend/src/piece-page.mjs";
@@ -48,6 +48,7 @@ const NAV = [
     [
       ["/about.html", "About"],
       ["/kilns.html", "Kilns"],
+      ["/glazecalc.html", "Glazecalc"],
       ["/terms.html", "Glossary of ceramic terms"],
     ],
   ],
@@ -404,6 +405,7 @@ const CRUMBS = {
   "past-work.html": [["Home", "/"], ["Past work"]],
   "about.html": [["Home", "/"], ["About the studio"]],
   "kilns.html": [["Home", "/"], ["Kiln projects"]],
+  "glazecalc.html": [["Home", "/"], ["Glazecalc"]],
   "terms.html": [["Home", "/"], ["Ceramic terms"]],
   "care.html": [["Home", "/"], ["Shop", "/shop.html"], ["Care & use"]],
   "policies.html": [["Home", "/"], ["Shop", "/shop.html"], ["Shipping, pickup & returns"]],
@@ -627,6 +629,16 @@ function pageSchema(name, html, { ogs, icon512, email, meta, archive, terms, cat
           }
         : {}),
     };
+  } else if (name === "glazecalc.html") {
+    primary = {
+      "@type": "WebPage",
+      "@id": `${url}#webpage`,
+      url,
+      name: title,
+      description: desc,
+      isPartOf: { "@id": websiteId },
+      mainEntity: { "@id": "https://glazecalcapp.com/#app" },
+    };
   } else {
     primary = {
       "@type": "WebPage",
@@ -639,17 +651,20 @@ function pageSchema(name, html, { ogs, icon512, email, meta, archive, terms, cat
   }
   const crumbs = crumbsSchema(name);
   const extra =
-    name === "about.html"
+    name === "about.html" || name === "glazecalc.html"
       ? [
           {
             "@type": "WebApplication",
             "@id": "https://glazecalcapp.com/#app",
             name: "Glazecalc",
             url: "https://glazecalcapp.com/",
+            description:
+              "Free, open-source ceramic glaze and clay-body chemistry calculator and studio notebook in 105 languages with regional materials, cone systems, supplier directories, and studio safety limits.",
             applicationCategory: "DesignApplication",
             operatingSystem: "Any",
             isAccessibleForFree: true,
-            author: { "@id": personId },
+            license: "https://opensource.org/licenses/MIT",
+            author: { "@type": "Person", "@id": personId, name: "Aaron Filson", url: pageUrl("about.html") },
           },
         ]
       : [];
@@ -704,23 +719,7 @@ async function page(name, replacements, shared) {
   for (const [k, v] of Object.entries(replacements)) html = html.replaceAll(k, v);
   const leftover = html.match(/\{\{\w+\}\}|<!--[\w-]+-->/);
   if (leftover) throw new Error(`${name}: unreplaced placeholder ${leftover[0]}`);
-  const out = await minify(html, {
-    collapseWhitespace: true,
-    removeComments: true,
-    removeRedundantAttributes: true,
-    sortAttributes: true,
-    sortClassName: true,
-    useShortDoctype: true,
-    minifyCSS: true,
-    // The only inline script is JSON-LD; the minifier also passes fragments here, so leave anything unparseable alone.
-    minifyJS: (text) => {
-      try {
-        return JSON.stringify(JSON.parse(text));
-      } catch {
-        return text;
-      }
-    },
-  });
+  const out = minifyHtml(html);
   await writeFile(path.join(OUT, name), out);
   return out.length;
 }
@@ -813,6 +812,7 @@ const PAGE_SOURCES = {
   "about.html": ["site/about.html", "site/data/artist.json"],
   "past-work.html": ["site/past-work.html", "site/data/archive.json"],
   "kilns.html": ["site/kilns.html", "site/data/kiln-shed.json", "site/data/soda-kiln.json"],
+  "glazecalc.html": ["site/glazecalc.html"],
   "terms.html": ["site/terms.html", "site/data/terms.json"],
   "care.html": ["site/care.html"],
   "policies.html": ["site/policies.html", "site/data/site.json"],
@@ -982,6 +982,7 @@ const sizes = {
     },
     shared,
   ),
+  "glazecalc.html": await page("glazecalc.html", common("/glazecalc.html"), shared),
   "terms.html": await page("terms.html", { ...common("/terms.html"), "<!--terms-->": termsHtml(termsData) }, shared),
   "care.html": await page("care.html", common("/care.html"), shared),
   "gifts.html": await page("gifts.html", common("/gifts.html"), shared),
@@ -1034,6 +1035,7 @@ function llmsTxt(base, hasPolicies) {
     `- [Past Work Archive](${base}/past-work.html): Portfolio of earlier porcelain, stoneware, shino, celadon, tenmoku, and soda-fired pieces.`,
     `- [About Aaron Filson](${base}/about.html): Ceramic training (University of Puget Sound, Green River College, Covington soda kiln) and open-source pottery software.`,
     `- [Kiln Projects](${base}/kilns.html): Building and firing the Tacoma propane updraft kiln and the Covington salt/soda kiln.`,
+    `- [Glazecalc](${base}/glazecalc.html): Overview of Aaron Filson's free glaze and clay-body chemistry calculator at glazecalcapp.com, with 105 language translations and regional material, cone, supplier, and safety guides.`,
     `- [Glossary of Ceramic Terms](${base}/terms.html): Plain-language definitions of cones, reduction, oxidation, updraft vs. downdraft kilns, vitrification, soda firing, celadon, shino, and tenmoku.`,
     `- [Care & Use](${base}/care.html): Dishwasher, microwave, oven/stovetop thermal-shock, and soda-fired surface care.`,
     ...(hasPolicies
@@ -1058,7 +1060,7 @@ function llmsTxt(base, hasPolicies) {
     "",
     "## Open-Source Ceramic Tools by Aaron Filson",
     "",
-    "- [Glazecalc](https://glazecalcapp.com): Free web glaze chemistry and unity molecular formula (UMF) calculator.",
+    "- [Glazecalc](https://glazecalcapp.com): Free web glaze and clay-body chemistry calculator (UMF, Stull charts, material swaps, test-tile blends, studio notebook, and MCP assistant interface) translated into 105 languages with regional materials, cone systems, supplier directories, and country safety limits.",
     "- [Kilndesigner](https://github.com/AaronFilson/kilndesigner): Kiln heat-loss, burner/element sizing, and masonry arch calculator.",
     "- [Kilnscrub](https://github.com/AaronFilson/kilnscrub): Exhaust scrubber designer and controller for wood, gas, soda, and salt kilns.",
     "- [Glaze Vault](https://github.com/AaronFilson/glaze-vault), [Ceramic Material Assay](https://github.com/AaronFilson/detective-ceramic-ingredient-tailor), and [Studio Manager](https://github.com/AaronFilson/studiomanager).",
