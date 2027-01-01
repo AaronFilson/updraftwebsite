@@ -6,6 +6,7 @@ import { INDEXNOW_KEY, submitIndexNow } from "../../../scripts/indexnow.mjs";
 import { warmPhotos, warmConcurrencyFor } from "../../../scripts/warm-photos.mjs";
 import { summarizeLogLines } from "../../../scripts/seo-logs.mjs";
 import { buildPinterestCsv, pinterestBoardFor } from "../../../scripts/pinterest-csv.mjs";
+import { minifyHtml } from "../../../scripts/minify-html.mjs";
 
 const SITE = path.resolve(import.meta.dirname, "..", "..");
 const PAGES = [
@@ -14,6 +15,7 @@ const PAGES = [
   "past-work.html",
   "about.html",
   "kilns.html",
+  "glazecalc.html",
   "terms.html",
   "care.html",
   "policies.html",
@@ -268,4 +270,33 @@ test("prod photo resizer concurrency covers high-output weekly drops and site.ya
   assert.match(imagesOrigin, /\bOriginShield:[\s\S]*?\bEnabled:\s*true\b/);
   assert.match(imagesOrigin, /\bOriginShield:[\s\S]*?\bOriginShieldRegion:\s*us-east-1\b/);
   assert.equal((siteYaml.match(/\bOriginShield:/g) ?? []).length, 1, "only the cached images origin should use OriginShield");
+});
+
+test("minifyHtml strips comments and structural whitespace while preserving inline phrasing and raw blocks", () => {
+  const input = `<!DOCTYPE html>
+<html lang="en">
+  <!-- build comment -->
+  <body>
+    <header class="site-header" data-rule="a > b">
+      <a class="cart-link" href="/shop.html#cart">Cart <span class="badge">0</span><span class="vh"> items</span></a>
+    </header>
+    <main>
+      <h1>Pottery shaped by hand,<br> fired in Tacoma.</h1>
+      <p>
+        Powered by
+        <a href="https://example.com/a">core</a>
+        <a href="https://example.com/b">catalog</a>.
+      </p>
+      <script type="application/ld+json">{"a": "keep   spaces <!-- not a comment -->"}</script>
+    </main>
+  </body>
+</html>`;
+  assert.equal(
+    minifyHtml(input),
+    '<!doctype html><html lang="en"><body><header class="site-header" data-rule="a > b">' +
+      '<a class="cart-link" href="/shop.html#cart">Cart <span class="badge">0</span><span class="vh"> items</span></a>' +
+      "</header><main><h1>Pottery shaped by hand,<br> fired in Tacoma.</h1>" +
+      '<p>Powered by <a href="https://example.com/a">core</a> <a href="https://example.com/b">catalog</a>.</p>' +
+      '<script type="application/ld+json">{"a": "keep   spaces <!-- not a comment -->"}</script></main></body></html>',
+  );
 });

@@ -7,6 +7,7 @@ const everyPage = [
   "/past-work.html",
   "/about.html",
   "/kilns.html",
+  "/glazecalc.html",
   "/terms.html",
   "/shop.html",
   "/gifts.html",

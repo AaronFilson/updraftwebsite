@@ -11,6 +11,7 @@ const pages = [
   "/about.html",
   "/past-work.html",
   "/kilns.html",
+  "/glazecalc.html",
   "/terms.html",
   "/care.html",
   "/policies.html",

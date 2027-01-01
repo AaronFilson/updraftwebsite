@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Glazecalc — Free Glaze Calculator | Updraft Pottery Studio</title>
+  <meta name="description" content="Free, open-source ceramic glaze chemistry calculator at glazecalcapp.com: UMF, Stull charts, material swaps, clay bodies, 105 languages, and regional guides.">
+<!--meta-->
+  {{css}}
+  <noscript><style>.signup-form { display: none; }</style></noscript>
+  <script type="module" src="{{js}}"></script>
+</head>
+<body>
+<!--header-->
+  <main id="main" class="wrap">
+<!--crumbs-->
+    <section class="prose care">
+      <h1 class="page-title">Glazecalc: free glaze chemistry for potters</h1>
+      <p class="lede">
+        Alongside throwing and firing pots in Tacoma, I build and maintain
+        <a href="https://glazecalcapp.com">Glazecalc</a>—a free, non-commercial, open-source glaze and clay-body
+        chemistry calculator and private studio notebook for potters worldwide.
+      </p>
+      <p>
+        You can open it in any browser and start testing recipes right away without creating an account: a 14-day trial
+        workspace opens automatically, creating an account keeps everything, and once visited it continues working
+        offline in the glaze room.
+      </p>
+      <p><a class="btn" href="https://glazecalcapp.com">Open Glazecalc at glazecalcapp.com →</a></p>
+
+      <ul class="feature-facts" aria-label="At a glance">
+        <li><strong>Live glaze &amp; clay chemistry:</strong> unity molecular formula (UMF), Stull charts, limits, swaps, blends, and glaze fit</li>
+        <li><strong>105 language translations:</strong> full interface, material pages, and guides—right-to-left scripts included</li>
+        <li><strong>Regional materials &amp; safety data:</strong> local ingredients, cones (°C/°F, Orton, SK), suppliers, and country safety limits</li>
+        <li><strong>Free &amp; open source:</strong> MIT-licensed, offline-ready PWA, no ads, and an OAuth-protected MCP assistant interface</li>
+      </ul>
+
+      <h2 id="features">What it can do in the studio</h2>
+      <p>
+        Ceramic glazes behave according to the fired oxides their raw materials leave behind in the kiln rather than the
+        brand names on the bags. Glazecalc turns batch recipes into chemistry as you type so you can compare glazes,
+        diagnose faults, and adapt recipes to the materials on your shelf.
+      </p>
+      <dl class="terms">
+        <dt>Unity molecular formula (UMF), limits, and Stull charts</dt>
+        <dd>
+          Build or paste a recipe from a notebook, website, or spreadsheet and watch fluxes, stabilizers (alumina),
+          glass formers (silica), silica-to-alumina ratio, and calculated thermal expansion update live. Compare your
+          formula against Hesselberth &amp; Roy or Glazecalc stability limits for your firing range and plot it on a
+          Stull chart showing matte, semi-matte, and gloss zones. Scale batches to percentages, whole parts, grams, or
+          pounds and ounces.
+        </dd>
+        <dt>Material swaps, discontinued ingredients, and lead-free rebuilds</dt>
+        <dd>
+          Compare two recipes side by side and reformulate older recipes when ingredients like Custer Spar are
+          discontinued, rebalancing the remaining amounts to match the original fired chemistry. <em>Match with what I
+          have</em> rebuilds a target glaze using only the materials stocked in your studio, and <em>Replace lead</em>
+          transfers a traditional lead glaze onto a lead-free base frit sold in your region.
+        </dd>
+        <dt>Specific gravity, test-tile blends, costs, and mix tickets</dt>
+        <dd>
+          Weigh a syringe or graduated cylinder of slurry to calculate the exact water needed to reach your target
+          specific gravity, generate two-, three-, or four-recipe line and triaxial blends with per-tile weights and
+          chemistry, track private batch costs in your currency, and print a one-page Letter or A4 glaze-room mix ticket
+          with running scale totals and material hazards.
+        </dd>
+        <dt>Clay bodies, shrinkage, vitrification, and glaze fit</dt>
+        <dd>
+          Browse 168 commercial and reference clay bodies from manufacturer technical data sheets, calculate wet-to-fired
+          shrinkage and lid sizing, track boil/soak absorption and casting-slip specific gravity, compare raw materials
+          side by side, and log studio or reclaim clays linked to tested glazes.
+        </dd>
+        <dt>Studio notebook, read-only sharing, guides, and AI assistants</dt>
+        <dd>
+          Keep recipes, 204 standard materials, 41 colorants and additives, custom chemical analyses, firing logs, and
+          notes in one place. Share any recipe or clay body via a read-only link that shows step-by-step UMF math, read
+          sourced guides on safe mixing, ventilation, firing, and a six-session glaze calculation course, or connect AI
+          assistants through Glazecalc's Model Context Protocol (MCP) server with your explicit consent.
+        </dd>
+      </dl>
+
+      <h2 id="translations">Translated into 105 languages</h2>
+      <p>
+        Pottery is practiced everywhere, yet glaze chemistry software has mostly been locked to English. Glazecalc is
+        translated into <strong>105 languages</strong>—covering every official European Union language, right-to-left
+        scripts (Arabic, Hebrew, Persian, Dari, Pashto, Urdu, Sorani Kurdish, Shahmukhi Punjabi, and Sindhi), East,
+        South, and Southeast Asian languages, Caucasus and Central Asian languages, Latin American and Indigenous
+        languages including Quechua and Haitian Creole, and more than twenty African languages.
+      </p>
+      <p>
+        Each language lives at its own prerendered web address (for example, <code>/de/recipe</code> or
+        <code>/ja/recipe</code>), including every standard material page, plain-language guide, and the six-session
+        teaching pack. Translations are built against per-language ceramic glossaries compiled from regional supplier
+        catalogues, checked automatically for placeholders and plural forms, and verified with blind back-translation on
+        safety text—with a clear notice and wording-suggestion link on every translated page.
+      </p>
+
+      <h2 id="regional">Regional materials, cones, and safety info</h2>
+      <p>
+        Because raw materials, firing scales, and studio regulations vary widely from country to country, choosing where
+        you work adapts both the calculator and its reference guides:
+      </p>
+      <dl class="terms">
+        <dt>Local numbers, temperatures, and pyrometric cones</dt>
+        <dd>
+          Accepts decimals typed with either a point or a comma (<code>12.5</code> or <code>12,5</code>), formats dates
+          for your locale, switches between <code>°F</code> and <code>°C</code>, and supports
+          <a href="/terms.html#cone">Orton cones</a>, SK cones (JIS R 8101), or firing directly by temperature.
+        </dd>
+        <dt>Materials and historic glazes matched to local suppliers</dt>
+        <dd>
+          Tailors the 204-material standard library and substitution solver to raw materials sold in the US, UK, EU,
+          Australia, New Zealand, Japan, and other markets—mapping unfamiliar foreign recipe ingredients (and public
+          pages for historic glazes) to the closest materials sold where you live, while listing commercial clay bodies
+          in their native market names.
+        </dd>
+        <dt>Source-checked country safety limits and supplier directories</dt>
+        <dd>
+          Embeds verified, country-specific reference data directly inside the studio safety and mixing guides:
+          emergency and poison-control numbers for <strong>106 countries</strong>, ceramic raw-material shops for
+          <strong>49 countries</strong>, workplace respirable silica-dust exposure limits for <strong>46
+          countries</strong>, and <a href="/terms.html#food-safe">food-contact</a> limits for glazed tableware for
+          <strong>46 countries</strong>—each checked against official agency or supplier pages.
+        </dd>
+      </dl>
+
+      <h2 id="open-source">Open-source chemistry engine</h2>
+      <p>
+        Glazecalc is published under the MIT License on <a href="https://github.com/AaronFilson/glazecalc">GitHub</a>
+        and powered by two standalone libraries—<a href="https://github.com/AaronFilson/glazecalc-core">glazecalc-core</a>
+        for stateless glaze and clay-body math and
+        <a href="https://github.com/AaronFilson/glazecalc-catalog">glazecalc-catalog</a> for verified oxide, cone, limit,
+        and material tables. You can see the rest of my kiln and studio software on the
+        <a href="/about.html#projects">about page</a>, look up everyday firing definitions in
+        <a href="/terms.html#glaze">ceramic terms</a>, or try <a href="https://glazecalcapp.com">glazecalcapp.com</a>
+        with your own recipes.
+      </p>
+      <p class="more"><a href="/shop.html">Browse finished porcelain and stoneware in the shop →</a></p>
+    </section>
+  </main>
+<!--footer-->
+</body>
+</html>
